@@ -7,6 +7,8 @@ $topbarAction = $topbarAction ?? null;
 $pageScript = $pageScript ?? null;
 $initial = mb_strtoupper(mb_substr((string) ($user['username'] ?? 'A'), 0, 1, 'UTF-8'), 'UTF-8');
 $navUserCount = (int) \Pixora\Database::value("SELECT COUNT(*) FROM users WHERE role != 'admin'");
+$updateNotice = \Pixora\UpdateService::cachedPeek();
+$hasUpdateNotice = is_array($updateNotice) && !empty($updateNotice['has_update']);
 $jsConfig = array_merge([
     'csrf' => \Pixora\Csrf::token(),
     'routes' => [
@@ -58,6 +60,16 @@ $navItems = [
         </nav>
 
         <div class="sidebar-foot">
+            <?php if ($hasUpdateNotice): ?>
+                <a class="sidebar-update" href="<?= e(route_url('/app/settings')) ?>#update" title="发现新版本">
+                    <span class="sidebar-update-dot" aria-hidden="true"></span>
+                    <span class="sidebar-update-copy">
+                        <strong>发现新版本 v<?= e((string) $updateNotice['latest']) ?></strong>
+                        <small>当前 v<?= e(PIXORA_VERSION) ?> · 点击查看更新</small>
+                    </span>
+                    <?= icon('arrow-right') ?>
+                </a>
+            <?php endif; ?>
             <div class="storage-card">
                 <div class="storage-head">
                     <span><?= icon('hard-drive') ?> 存储</span>

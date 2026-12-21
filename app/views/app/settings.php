@@ -11,6 +11,8 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
     <a href="#upload-rules">上传</a>
     <a href="#access">用户与访问</a>
     <a href="#auth">登录方式</a>
+    <a href="#update">版本更新</a>
+    <a href="#backup">备份</a>
     <a href="#security">账号安全</a>
     <a href="#api">API 令牌</a>
 </nav>
@@ -292,6 +294,190 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
             </form>
         </section>
 
+        <?php
+        $updateOk = !empty($update['ok']);
+        $release = is_array($update['release'] ?? null) ? $update['release'] : null;
+        $hasUpdate = !empty($update['has_update']) && $release !== null;
+        $updateReady = !empty($updateRequirements['ready']);
+        $updateMissing = [];
+        if (empty($updateRequirements['zip'])) {
+            $updateMissing[] = 'PHP ZipArchive 扩展未启用';
+        }
+        if (empty($updateRequirements['http'])) {
+            $updateMissing[] = 'cURL 扩展未启用且 allow_url_fopen 被禁用';
+        }
+        if (!empty($updateRequirements['non_writable'])) {
+            $updateMissing[] = '以下目录不可写：' . implode('、', (array) $updateRequirements['non_writable']);
+        }
+        $confirmUpdate = '将先自动创建完整备份，再从 GitHub Release 下载并覆盖程序文件到 v'
+            . ($hasUpdate ? (string) $release['version'] : '最新版')
+            . '。更新期间请勿关闭页面，确定继续吗？';
+        ?>
+        <section class="panel" id="update">
+            <header class="panel-head">
+                <span class="panel-icon"><?= icon('refresh') ?></span>
+                <div>
+                    <h2>版本更新</h2>
+                    <p>自动从 GitHub Releases 检测 Pixora 新版本。更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
+                </div>
+            </header>
+
+            <div class="update-hero">
+                <div class="update-version-col">
+                    <span class="update-label">当前版本</span>
+                    <strong class="update-version">v<?= e(PIXORA_VERSION) ?></strong>
+                    <span class="update-checked">上次检查：<?= e((string) ($update['checked_at_label'] ?? '尚未检查')) ?><?= !empty($update['from_cache']) ? '（缓存）' : '' ?></span>
+                </div>
+                <span class="update-hero-arrow" aria-hidden="true"><?= icon('arrow-right') ?></span>
+                <div class="update-version-col">
+                    <span class="update-label">GitHub 最新版本</span>
+                    <?php if ($updateOk && $release !== null): ?>
+                        <strong class="update-version<?= $hasUpdate ? ' is-new' : '' ?>">v<?= e((string) $release['version']) ?></strong>
+                        <span class="update-checked">发布于 <?= e(format_datetime((string) ($release['published_at'] ?? ''))) ?></span>
+                    <?php else: ?>
+                        <strong class="update-version is-muted">—</strong>
+                        <span class="update-checked">暂时无法获取</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php if ($hasUpdate && $release !== null): ?>
+                <div class="update-status update-status-new">
+                    <div class="update-status-head">
+                        <span class="update-status-icon"><?= icon('arrow-up-right') ?></span>
+                        <div>
+                            <strong>发现新版本 v<?= e((string) $release['version']) ?></strong>
+                            <p><?= e((string) ($release['name'] ?? '')) ?> · 更新包：<?= e((string) ($release['asset_name'] ?? '')) ?></p>
+                        </div>
+                    </div>
+                    <?php $releaseBody = trim((string) ($release['body'] ?? '')); ?>
+                    <?php if ($releaseBody !== ''): ?>
+                        <div class="release-notes"><?= nl2br(e($releaseBody)) ?></div>
+                    <?php else: ?>
+                        <p class="release-empty">该 Release 没有填写更新说明。</p>
+                    <?php endif; ?>
+                </div>
+            <?php elseif ($updateOk): ?>
+                <div class="callout callout-ok callout-inline"><?= icon('check') ?><span>当前已是最新版本（v<?= e(PIXORA_VERSION) ?>），无需更新。</span></div>
+            <?php else: ?>
+                <div class="callout callout-warn callout-inline"><?= icon('alert') ?><span>检查更新失败：<?= e((string) ($update['error'] ?? '未知错误')) ?>。仍可手动重新检查，或前往 GitHub Releases 查看。</span></div>
+            <?php endif; ?>
+
+            <?php if ($updateMissing !== []): ?>
+                <div class="callout callout-warn update-requirements">
+                    <?= icon('alert') ?>
+                    <div>
+                        <strong>当前环境暂不满足一键更新条件</strong>
+                        <ul>
+                            <?php foreach ($updateMissing as $missing): ?><li><?= e($missing) ?></li><?php endforeach; ?>
+                        </ul>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <div class="update-actions">
+                <form method="post" action="<?= e(route_url('/app/update/check')) ?>">
+                    <?= \Pixora\Csrf::field() ?>
+                    <button type="submit" class="btn btn-ghost"><?= icon('refresh') ?>检查更新</button>
+                </form>
+                <?php if ($hasUpdate && $release !== null): ?>
+                    <form method="post" action="<?= e(route_url('/app/update/apply')) ?>">
+                        <?= \Pixora\Csrf::field() ?>
+                        <button type="submit" class="btn btn-primary"<?= $updateReady ? '' : ' disabled' ?> data-confirm-submit="<?= e($confirmUpdate) ?>"><?= icon('download') ?>一键更新到 v<?= e((string) $release['version']) ?></button>
+                    </form>
+                <?php endif; ?>
+                <a class="btn btn-quiet" href="<?= e((string) ($release['html_url'] ?? $releasesPageUrl)) ?>" target="_blank" rel="noopener noreferrer"><?= icon('external') ?>查看 Release</a>
+            </div>
+
+            <div class="update-foot">
+                <span><?= icon('shield') ?> 更新前会自动创建完整备份；下载后会校验版本号与压缩包，覆盖失败时自动回滚。</span>
+                <span>检测来源：GitHub Releases · 自动缓存 6 小时</span>
+            </div>
+        </section>
+
+        <section class="panel" id="backup">
+            <header class="panel-head">
+                <span class="panel-icon"><?= icon('archive') ?></span>
+                <div>
+                    <h2>备份与恢复</h2>
+                    <p>创建包含程序代码、配置、数据库快照和全部上传图片的完整 ZIP 备份。备份保存在服务器数据目录中，不会通过网页公开。</p>
+                </div>
+            </header>
+
+            <div class="backup-toolbar">
+                <div class="backup-toolbar-copy">
+                    <strong><?= icon('archive') ?> 完整备份</strong>
+                    <span>共 <strong><?= e((string) count($backups)) ?></strong> 份备份，占用 <?= e(format_bytes((int) $backupTotalBytes)) ?> · 存储目录 <code><?= e($backupDirLabel) ?></code></span>
+                </div>
+                <form method="post" action="<?= e(route_url('/app/backup/create')) ?>">
+                    <?= \Pixora\Csrf::field() ?>
+                    <button type="submit" class="btn btn-primary"<?= $backupAvailable ? '' : ' disabled' ?>><?= icon('archive') ?>立即备份</button>
+                </form>
+            </div>
+
+            <?php if (!$backupAvailable): ?>
+                <div class="callout callout-warn callout-inline"><?= icon('alert') ?><span>当前 PHP 未启用 ZipArchive 扩展，无法创建、下载或恢复备份。</span></div>
+            <?php endif; ?>
+
+            <?php if (!$backups): ?>
+                <div class="empty-inline empty-inline-left backup-empty">
+                    <span class="empty-glyph"><?= icon('archive') ?></span>
+                    <p>还没有备份。点击“立即备份”创建第一份完整备份；每次自动更新前系统也会自动备份。</p>
+                </div>
+            <?php else: ?>
+                <div class="backup-list">
+                    <?php foreach ($backups as $backup): ?>
+                        <?php $backupValid = !empty($backup['valid']); ?>
+                        <article class="backup-item<?= $backupValid ? '' : ' is-invalid' ?>">
+                            <span class="backup-icon"><?= icon('archive') ?></span>
+                            <div class="backup-main">
+                                <div class="backup-title">
+                                    <strong><?= e((string) $backup['name']) ?></strong>
+                                    <span class="backup-kind kind-<?= e((string) $backup['kind']) ?>"><?= e((string) $backup['kind_label']) ?></span>
+                                    <?php if (!$backupValid): ?><span class="backup-kind kind-invalid">清单无效</span><?php endif; ?>
+                                </div>
+                                <div class="backup-meta">
+                                    <span><?= icon('clock') ?><?= e((string) $backup['created_at']) ?></span>
+                                    <span><?= icon('hard-drive') ?><?= e(format_bytes((int) $backup['size'])) ?></span>
+                                    <?php if ((string) $backup['version'] !== ''): ?><span>版本 v<?= e((string) $backup['version']) ?></span><?php endif; ?>
+                                    <span><?= e((string) $backup['image_count']) ?> 张图片 · <?= e((string) $backup['user_count']) ?> 个用户</span>
+                                </div>
+                                <?php if ((string) $backup['note'] !== ''): ?><p class="backup-note"><?= e((string) $backup['note']) ?></p><?php endif; ?>
+                            </div>
+                            <div class="backup-actions">
+                                <a class="btn btn-ghost btn-sm" href="<?= e(route_url('/app/backup/download', ['file' => $backup['name']])) ?>"><?= icon('download') ?>下载</a>
+                                <?php if ($backupValid): ?>
+                                    <form method="post" action="<?= e(route_url('/app/backup/restore')) ?>">
+                                        <?= \Pixora\Csrf::field() ?>
+                                        <input type="hidden" name="file" value="<?= e((string) $backup['name']) ?>">
+                                        <button type="submit" class="btn btn-quiet btn-sm" data-confirm-submit="<?= e('将用备份「' . $backup['name'] . '」覆盖当前程序、配置、数据库与上传图片（数据库会回退到备份时状态）。恢复前会自动再备份当前状态。确定恢复吗？') ?>"><?= icon('rotate') ?>恢复</button>
+                                    </form>
+                                <?php endif; ?>
+                                <form method="post" action="<?= e(route_url('/app/backup/delete')) ?>">
+                                    <?= \Pixora\Csrf::field() ?>
+                                    <input type="hidden" name="file" value="<?= e((string) $backup['name']) ?>">
+                                    <button type="submit" class="btn btn-quiet btn-sm btn-danger-text" data-confirm-submit="<?= e('确定删除备份「' . $backup['name'] . '」吗？删除后无法找回。') ?>"><?= icon('trash') ?>删除</button>
+                                </form>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="callout callout-info backup-tip">
+                <?= icon('info') ?>
+                <div>
+                    <strong>备份说明</strong>
+                    <ul>
+                        <li>手动备份包含程序代码、<code>config/config.php</code>、数据库快照与 <code>public/uploads/</code> 下的全部图片。</li>
+                        <li>自动更新前会创建“更新前自动备份”，恢复备份前会创建“恢复前自动备份”，可用于回滚。</li>
+                        <li>恢复不会删除备份之后新增的图片文件，但数据库会回退到备份时的状态；建议恢复后检查图片列表。</li>
+                        <li>备份文件可能包含数据库与配置信息，请仅下载到自己信任的设备保存，不要公开分享。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
         <section class="panel" id="security">
             <header class="panel-head">
                 <span class="panel-icon"><?= icon('lock') ?></span>
@@ -457,8 +643,8 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
 
         <section class="panel panel-compact side-tip">
             <span class="panel-icon"><?= icon('shield') ?></span>
-            <h2>备份很简单</h2>
-            <p>定期把 <code>data/</code> 和 <code>public/uploads/</code> 一起打包保存。换服务器时，带上项目目录并恢复这两个位置，再按原地址解析域名即可。</p>
+            <h2>定期备份更安心</h2>
+            <p>在“备份”分区可以一键打包代码、配置、数据库与全部图片，并下载到本地保存。自动更新前系统也会先创建一份完整备份。</p>
         </section>
     </aside>
 </div>

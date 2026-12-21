@@ -109,6 +109,14 @@ final class Requirements
                 'required' => false,
                 'hint' => '非必需。如果要在后台开启 GitHub 登录，需要启用 PHP 的 curl 扩展。',
             ],
+            [
+                'group' => '扩展能力',
+                'label' => 'ZipArchive 扩展（备份与自动更新）',
+                'detail' => class_exists('ZipArchive') ? '已启用' : '未启用',
+                'ok' => class_exists('ZipArchive'),
+                'required' => false,
+                'hint' => '非必需。用于后台一键备份与恢复，以及从 GitHub Releases 自动更新。',
+            ],
             ...$dirs,
         ];
     }

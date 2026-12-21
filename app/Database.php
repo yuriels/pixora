@@ -31,14 +31,18 @@ final class Database
         return $pdo;
     }
 
+    public static function path(): string
+    {
+        $relative = (string) config('db_path', 'data/pixora.sqlite');
+        return str_starts_with($relative, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $relative)
+            ? $relative
+            : ROOT_PATH . '/' . $relative;
+    }
+
     public static function pdo(): PDO
     {
         if (self::$pdo === null) {
-            $relative = (string) config('db_path', 'data/pixora.sqlite');
-            $path = str_starts_with($relative, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $relative)
-                ? $relative
-                : ROOT_PATH . '/' . $relative;
-            self::$pdo = self::connect($path);
+            self::$pdo = self::connect(self::path());
         }
         // 已安装的旧版本在升级文件后首次访问时自动补齐表结构。
         $version = (int) self::$pdo->query('PRAGMA user_version')->fetchColumn();

@@ -8,6 +8,7 @@ use Pixora\Controllers\AppController;
 use Pixora\Controllers\AuthController;
 use Pixora\Controllers\ImageController;
 use Pixora\Controllers\InstallController;
+use Pixora\Controllers\MaintenanceController;
 use Pixora\Controllers\OAuthController;
 use Pixora\Controllers\SettingsController;
 use Pixora\Controllers\UploadController;
@@ -159,6 +160,30 @@ final class Application
         }
         if ($path === '/app/users/action' && $method === 'POST') {
             (new AdminUserController())->action();
+            return;
+        }
+        if ($path === '/app/update/check' && $method === 'POST') {
+            (new MaintenanceController())->checkUpdate();
+            return;
+        }
+        if ($path === '/app/update/apply' && $method === 'POST') {
+            (new MaintenanceController())->applyUpdate();
+            return;
+        }
+        if ($path === '/app/backup/create' && $method === 'POST') {
+            (new MaintenanceController())->backupCreate();
+            return;
+        }
+        if ($path === '/app/backup/download' && $method === 'GET') {
+            (new MaintenanceController())->backupDownload();
+            return;
+        }
+        if ($path === '/app/backup/delete' && $method === 'POST') {
+            (new MaintenanceController())->backupDelete();
+            return;
+        }
+        if ($path === '/app/backup/restore' && $method === 'POST') {
+            (new MaintenanceController())->backupRestore();
             return;
         }
         if ($path === '/app/settings') {

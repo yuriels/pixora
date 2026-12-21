@@ -10,10 +10,12 @@
 - 图片处理：校验真实类型与文件头、JPEG EXIF 方向校正、清除元数据、生成缩略图、保留 GIF / 动态 WebP 原文件。
 - 图库管理：瀑布流网格、文件名/上传者搜索、格式筛选、排序、详情弹窗、一键复制多种格式链接、单张 / 批量删除。
 - API：Bearer Token 上传，返回原图直链、缩略图直链、Markdown、HTML、BBCode。
-- 设置：站点名称与地址、上传规则、用户与访问、登录方式与 SMTP / GitHub 配置、管理员密码、API 令牌。
+- 版本更新：后台自动从 GitHub Releases 检测新版本，显示更新说明；一键下载、校验并覆盖更新，更新前自动完整备份，失败自动回滚。
+- 备份与恢复：一键创建包含程序代码、配置、数据库快照与全部上传图片的 ZIP 备份；支持下载、删除和一键恢复，恢复前自动再备份当前状态。
+- 设置：站点名称与地址、上传规则、用户与访问、登录方式与 SMTP / GitHub 配置、版本更新、备份、管理员密码、API 令牌。
 - 界面：全新展示风格的登录/注册页，后台概览与分区设置导航，普通用户独立界面，深浅色主题，所有资源本地化。
 
-> 当前版本（1.1.0）定位为个人和小团队的自托管图床：单管理员 + 多普通用户、本地存储、SQLite。多管理员、相册、过期时间、对象存储等放在后续版本。
+> 当前版本（1.2.0）定位为个人和小团队的自托管图床：单管理员 + 多普通用户、本地存储、SQLite。多管理员、相册、过期时间、对象存储等放在后续版本。
 
 ## 环境要求
 
@@ -21,8 +23,8 @@
 |---|---|
 | PHP | 8.2 或更高（推荐 8.3 / 8.4） |
 | 扩展 | `pdo_sqlite`、`gd`（含 JPEG / PNG / GIF 支持）、`fileinfo`、`mbstring` |
-| 可选 | WebP 支持（缩略图优先输出 WebP；没有时自动回退为 JPEG）；`curl`（开启 GitHub 登录时需要） |
-| 可选外部服务 | 任意支持 SMTP 的发信服务（开启邮箱验证码登录时使用，不需要额外 PHP 扩展） |
+| 可选 | WebP 支持（缩略图优先输出 WebP；没有时自动回退为 JPEG）；`zip`（后台备份、恢复与自动更新需要）；`curl`（GitHub 登录与自动更新需要，未启用时自动更新会回退到 `allow_url_fopen` 流式请求） |
+| 可选外部服务 | 任意支持 SMTP 的发信服务（开启邮箱验证码登录时使用，不需要额外 PHP 扩展）；GitHub 网络（检查版本、自动更新与 GitHub 登录） |
 | Web 服务器 | Nginx、Apache 或支持 PHP 的虚拟主机 |
 | 数据库 | 无需单独安装，使用 SQLite |
 
@@ -47,6 +49,15 @@
 4. 升级后默认保持原有行为：注册关闭、普通用户上传关闭、邮箱验证码和 GitHub 登录关闭。管理员登录后到“设置 → 用户与访问 / 登录方式”按需开启即可。
 
 升级前仍建议备份数据库；不要删除 `data/pixora.sqlite`，否则会丢失图片索引。
+
+### 从 1.1.x 升级到 1.2.0
+
+1. 先在“设置 → 备份”点击“立即备份”并下载一份保存到服务器之外（或手动备份 `config/config.php`、`data/`、`public/uploads/`）。
+2. 用 1.2.0 文件覆盖旧版本的 `app/`、`dev/`、`public/`、`README.md`，**保留** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/`。
+3. 首次访问时无需数据库迁移（架构版本仍为 2），原有账号、图片、令牌和设置全部保留。
+4. 进入“设置 → 版本更新 / 备份”即可使用新功能。`data/backups/` 与 `data/tmp/` 会在首次使用时自动创建。
+
+> 1.2.0 起后台提供一键自动更新，后续版本可以直接在“设置 → 版本更新”完成升级，不需要再手工覆盖文件；前提是服务器已启用 `zip` 扩展且 PHP 运行用户对这些程序目录有写权限。
 
 ### 目录权限示例
 
@@ -172,7 +183,7 @@ server {
 
 ### 设置
 
-设置页顶部有分区导航：站点、上传、用户与访问、登录方式、账号安全、API 令牌。
+设置页顶部有分区导航：站点、上传、用户与访问、登录方式、版本更新、备份、账号安全、API 令牌。
 
 - **站点信息**：站点名称与站点地址。站点地址用于拼接图片直链和 GitHub 回调地址；修改后新返回的链接会立即使用新地址。地址的路径部分必须与安装位置一致（根目录部署不要带路径，子目录部署时带上子目录）。
 - **上传规则**：单张大小上限、缩略图最长边（160–1600 px）、允许的格式。规则对管理员和普通用户一致，修改只影响之后上传的图片。
@@ -183,6 +194,20 @@ server {
   - **SMTP 配置**：服务器、端口、加密方式（SSL 常用 465，STARTTLS 常用 587，不要加密仅用于本地或内网中继）、用户名、密码/授权码、发件邮箱、发件人名称。密码字段不回显，留空表示保持已保存的密码。保存后可填写收件邮箱点击“发送测试邮件”。
   - **GitHub OAuth App**：到 GitHub → Settings → Developer settings → OAuth Apps 新建应用，把设置页显示的 `Authorization callback URL` 原样填入 GitHub。再填写 Client ID 与 Client Secret（Secret 同样不回显，留空保持不变）。需要 PHP 启用 `curl` 扩展。
   - 若使用兼容链接（`pretty_urls = false`），回调地址会带 `index.php?r=...` 查询参数，请在 GitHub 应用中完整复制设置页显示的地址。
+- **版本更新**：
+  - 进入设置页时自动检查 [GitHub Releases](https://github.com/yuriels/pixora/releases) 的最新正式版本，结果缓存 6 小时（失败结果缓存 15 分钟），也可以点击“检查更新”立即刷新；发现新版本后侧栏底部也会出现提示。
+  - 检测通过 GitHub API（`repos/yuriels/pixora/releases/latest`）完成，优先选择 Release 中的 `pixora-<版本>.zip` 附件，没有 ZIP 附件时回退到 GitHub 自动生成的源码 zipball。
+  - 一键更新流程：下载到 `data/tmp/` → 校验压缩包安全与版本号（必须与 Release 标签一致且高于当前版本）→ 自动创建“更新前自动备份” → 只覆盖 `app/`、`dev/`、`public/`（排除 `public/uploads/`）以及 `README.md`、`.gitignore` → 清理更新缓存与 OPcache。
+  - 更新只替换程序文件，**不会修改** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/` 中的任何内容；覆盖过程中若出现写入失败，会立即从更新前备份自动回滚。
+  - 下载地址只允许 `api.github.com`、`github.com`、`codeload.github.com`、`objects.githubusercontent.com` 等 GitHub 域名（每一跳重定向都会重新校验），生产环境强制 HTTPS。
+  - 使用前提：PHP 已启用 `zip` 扩展，且 `app/`、`dev/`、`public/`、`data/` 对 PHP 运行用户可写；未启用 `curl` 时需允许 `allow_url_fopen`。环境不满足时页面会列出具体原因并禁用更新按钮。
+  - GitHub API 未登录请求有速率限制（约每小时 60 次/IP），正常使用缓存不会触发；手动频繁点击“检查更新”可能收到暂时受限提示，稍后再试即可。
+- **备份与恢复**：
+  - “立即备份”会在 `data/backups/` 下生成 `pixora-backup-YYYYMMDD-HHMMSS-manual.zip`，内容包含程序代码、`config/config.php`、`config/install.lock`、一致性数据库快照（`VACUUM INTO`）和 `public/uploads/` 全部图片。
+  - 备份列表显示类型、时间、大小、版本、图片数与用户数，支持下载到本地、删除，以及从备份恢复。
+  - 恢复流程：重新校验备份清单与文件 → 自动创建“恢复前自动备份” → 恢复程序代码、配置、数据库与上传图片；恢复失败时会尝试用恢复前备份回滚。恢复不会删除备份之后新增的图片文件，但数据库会回退到备份时的状态。
+  - 自动更新前会创建“更新前自动备份”，恢复前会创建“恢复前自动备份”，这些自动备份同样可以在列表中下载、删除或手动恢复。
+  - `data/` 位于站点根目录（`public/`）之外，备份无法通过网页直接访问；下载接口需要管理员登录。备份归档含数据库与 SMTP / GitHub 密钥，下载后请妥善保管。
 - **账号安全**：修改管理员密码（至少 10 位），并可从侧栏打开账号中心设置登录邮箱、绑定 GitHub。
 - **API 令牌**：创建时明文只显示一次，数据库只保存 SHA-256 哈希。吊销后对应脚本立刻失效；令牌只能上传，不能列出或删除图片。令牌上传的图片归属创建它的管理员。
 
@@ -257,14 +282,25 @@ curl -X POST "https://img.example.com/api/v1/upload" \
 
 ## 备份、迁移与重装
 
-需要备份的内容：
+### 后台备份（推荐）
+
+管理员进入“设置 → 备份”：
+
+- 点击“立即备份”生成完整 ZIP，保存在 `data/backups/`；可在列表中下载到本地、删除或恢复。
+- 自动更新前会生成“更新前自动备份”，恢复前会生成“恢复前自动备份”。
+- 恢复会覆盖程序、配置、数据库与上传图片；恢复不会删除备份之后新增的图片文件，但数据库会回退到备份时的状态。
+- 需要 PHP 启用 `zip` 扩展，且 `data/` 可写；备份目录有 `.htaccess` 与 `index.html` 保护，且位于 `public/` 之外。
+
+需要单独保存的核心内容：
 
 - `config/config.php`：站点地址、密钥等配置
-- `data/pixora.sqlite`：图片索引、用户账号、站点设置（含 SMTP 密码与 GitHub Client Secret，请妥善保管备份）（备份前建议先停写，或使用 `sqlite3 data/pixora.sqlite ".backup ..."`）
+- `data/pixora.sqlite`：图片索引、用户账号、站点设置（含 SMTP 密码与 GitHub Client Secret，请妥善保管备份）
 - `public/uploads/`：全部图片和缩略图
 
+也可以继续用命令行备份：
+
 ```bash
-# 最稳妥：先停写，或用 sqlite3 的 .backup 命令做一致性备份
+# 手动一致性备份（后台备份使用的是一致性快照，推荐优先用后台功能）
 tar -czf pixora-backup-$(date +%F).tgz config/config.php data/pixora.sqlite* public/uploads
 ```
 
@@ -272,10 +308,25 @@ tar -czf pixora-backup-$(date +%F).tgz config/config.php data/pixora.sqlite* pub
 
 ```bash
 rm -f config/config.php config/install.lock data/pixora.sqlite data/pixora.sqlite-wal data/pixora.sqlite-shm
-rm -rf public/uploads/i/*
+rm -rf data/backups data/tmp data/update-check.json public/uploads/i/*
 ```
 
 然后重新访问 `/install`。
+
+### 发布新版本（维护者）
+
+后台更新读取 `https://api.github.com/repos/yuriels/pixora/releases/latest`，只取最新正式 Release：
+
+1. 更新 `app/bootstrap.php` 中的 `PIXORA_VERSION`（例如 `1.3.0`），提交并打标签 `v1.3.0`，推送标签。
+2. 在 GitHub 创建 Release（tag 与版本号一致，不要勾选 Pre-release）。
+3. 推荐运行 `php dev/package.php` 生成 `pixora-<版本>.zip` 并作为 Release 附件上传（压缩包内顶层目录为 `pixora/`，不含 `config/config.php`、`data/*.sqlite*`、备份与用户上传图片）。
+4. 如果 Release 没有上传 ZIP 附件，Pixora 会自动回退下载 GitHub 的源码 zipball；更新包内的 `app/bootstrap.php` 版本号必须与 Release 标签一致，否则会拒绝更新。
+
+### 更新检查与下载的网络要求
+
+- 检查版本需要访问 `api.github.com`，下载更新包需要访问 `github.com`、`codeload.github.com`、`objects.githubusercontent.com` / `release-assets.githubusercontent.com`。
+- 服务器无法访问 GitHub 时，“检查更新”会显示失败原因并缓存 15 分钟，不影响图片上传、图库和其他功能。
+- 生产环境更新源强制 HTTPS；非 GitHub 域名（包括重定向目标）一律拒绝。
 
 ## 本地开发
 
@@ -302,17 +353,23 @@ pixora/
 │  ├─ favicon.svg
 │  └─ uploads/             # 静态图片与缩略图（禁止脚本执行）
 ├─ app/
-│  ├─ Controllers/         # 安装、认证、OAuth、用户、上传、图库、设置
+│  ├─ Controllers/         # 安装、认证、OAuth、用户、上传、图库、设置、维护（更新/备份）
 │  ├─ views/               # 服务端渲染模板
 │  ├─ ImageProcessor.php   # 校验、方向校正、重编码、缩略图
 │  ├─ ImageService.php     # 图片业务与链接生成
 │  ├─ Mailer.php           # 零依赖 SMTP 客户端
 │  ├─ GitHub.php           # GitHub OAuth 客户端
+│  ├─ UpdateService.php    # GitHub Releases 版本检测、下载校验与自动更新
+│  ├─ BackupService.php    # 完整备份、下载、恢复与更新前自动备份
+│  ├─ Filesystem.php       # 目录复制/清理/可写检查
+│  ├─ ZipUtil.php          # 安全的 ZIP 解压（防目录穿越与符号链接）
 │  ├─ Schema.php           # 建表与旧库自动迁移
 │  ├─ Installer.php        # 安装落盘逻辑
 │  └─ ...
 ├─ config/                 # 向导生成的配置与安装锁（不纳入版本库）
-├─ data/                   # SQLite 与日志（不纳入版本库）
+├─ data/                   # SQLite、日志、临时目录、备份与更新缓存在此（不纳入版本库）
+│  ├─ backups/             # 后台备份 ZIP（首次备份时创建）
+│  └─ tmp/                 # 下载/解压与锁文件临时目录
 ├─ dev/                    # 本地路由与测试图片生成脚本
 └─ README.md
 ```
@@ -367,6 +424,24 @@ sqlite3 data/pixora.sqlite "UPDATE settings SET value='1' WHERE key='allow_passw
 
 然后重新访问登录页。
 
+**检查更新提示失败或 GitHub API 受限？**  
+服务器需要能访问 `api.github.com`（国内服务器可能超时或被拦截，可配置服务器代理或防火墙放行）。GitHub 未登录 API 每小时约 60 次/IP，Pixora 会把结果缓存 6 小时；频繁手动点击“检查更新”可能触发“请求次数暂时受限”，等待一段时间再试即可。检查失败不会影响上传、图库等正常功能。
+
+**一键更新按钮是灰色的 / 更新提示目录不可写？**  
+自动更新和备份需要 PHP 启用 `zip` 扩展；更新还会覆盖 `app/`、`dev/`、`public/` 与根目录的 `README.md`、`.gitignore`，这些文件需要对 PHP 运行用户可写。宝塔环境可执行（按实际目录调整）：
+
+```bash
+chown -R www:www /www/wwwroot/imgurl/app /www/wwwroot/imgurl/dev /www/wwwroot/imgurl/public /www/wwwroot/imgurl/data
+```
+
+`config/` 与 `public/uploads/` 在更新时不会被覆盖；如果 `open_basedir` 已开启，确保允许路径包含整个项目目录（见上一条）。
+
+**更新失败了会怎样？会不会丢图片？**  
+更新只覆盖程序文件，不会修改 `config/`、`data/` 与 `public/uploads/`。下载的压缩包会校验域名、版本号与结构；覆盖前会自动创建一份“更新前自动备份”。如果覆盖阶段写入失败，会自动从该备份恢复程序文件。即使自动回滚也失败，仍可在“设置 → 备份”手动恢复，或按备份 ZIP 中的 `app/`、`config/`、`data/pixora.sqlite`、`public/uploads/` 手工还原。
+
+**后台备份保存在哪里？怎么恢复？**  
+备份位于项目目录的 `data/backups/`（`public/` 之外，不能直接通过网址访问），文件名为 `pixora-backup-日期时间-类型.zip`。在“设置 → 备份”可以下载、删除或点击“恢复”。恢复会覆盖程序、配置、数据库与上传图片，并先自动创建“恢复前自动备份”；恢复不会删除备份之后新增的图片文件，但数据库会回退到备份时的状态。恢复大站点时请耐心等待并确保 `data/` 有足够空间。
+
 **忘记管理员密码？**  
 当前版本没有自助找回密码（邮箱验证码登录也需要先知道邮箱）。可以备份数据库后，用 `php -r` 生成新的 `password_hash()` 并更新 `users.password_hash` 字段；或者清空 `users` 表及 `config/config.php`、`config/install.lock` 后重装（会丢失用户与图片索引，请先备份）。
 
@@ -376,6 +451,8 @@ sqlite3 data/pixora.sqlite "UPDATE settings SET value='1' WHERE key='allow_passw
 - 注册时不发送邮箱验证邮件（邮箱验证码用于已存在账号登录）；暂不支持自助找回密码。
 - 暂不支持按用户设置存储配额或单用户上传大小（使用全局上传规则）；图片默认按账号隔离，不提供公开相册或分享页。
 - 仅本地存储；暂不支持对象存储、CDN 自动刷新、相册、标签、图片过期、分享密码和水印。
+- 自动更新只支持本仓库 GitHub Releases 的正式版本，不支持预发布通道、回滚到任意历史版本（可用备份恢复），也不提供后台定时自动安装；检测是进入后台设置页时自动进行的。
+- 备份为整站完整 ZIP，不做增量备份或远程云存储上传；请定期下载到服务器之外保存。
 - 不生成多尺寸响应式图片；每张图片生成一个缩略图，原图保持原格式。
 - 图片数量很大（数万张以上）或多人同时写入时，建议后续迁移到 MySQL 版本。
 

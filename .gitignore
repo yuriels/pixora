@@ -5,6 +5,9 @@
 /data/*.sqlite-*
 /data/*.bak-*
 /data/.install-*
+/data/backups/
+/data/tmp/
+/data/update-check.json
 /data/logs/*
 !/data/logs/.gitkeep
 /public/uploads/i/

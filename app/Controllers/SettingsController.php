@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Pixora\Controllers;
 
 use Pixora\Auth;
+use Pixora\BackupService;
 use Pixora\Csrf;
 use Pixora\Database;
 use Pixora\GitHub;
@@ -12,6 +13,7 @@ use Pixora\ImageService;
 use Pixora\Mailer;
 use Pixora\Requirements;
 use Pixora\Settings;
+use Pixora\UpdateService;
 
 final class SettingsController
 {
@@ -33,7 +35,16 @@ final class SettingsController
         $smtpPasswordSaved = (string) setting('smtp_password', '') !== '';
         $githubFlag = setting_on('allow_github_login');
 
+        $update = UpdateService::check(false);
+        $updateRequirements = UpdateService::requirements();
+        $backups = BackupService::list();
+        $backupTotalBytes = 0;
+        foreach ($backups as $backup) {
+            $backupTotalBytes += (int) $backup['size'];
+        }
+
         $system = [
+            ['label' => '当前版本', 'value' => 'v' . PIXORA_VERSION],
             ['label' => 'PHP 版本', 'value' => PHP_VERSION],
             ['label' => 'SQLite 版本', 'value' => (string) Database::value('SELECT sqlite_version()')],
             ['label' => 'GD 图像库', 'value' => (string) ($gd['GD Version'] ?? '未知')],
@@ -51,7 +62,7 @@ final class SettingsController
             'pageTitle' => '设置 · ' . $siteName,
             'activeNav' => 'settings',
             'topbarTitle' => '设置',
-            'topbarSubtitle' => '管理站点、上传规则、用户权限、登录方式与 API 令牌。',
+            'topbarSubtitle' => '管理站点、上传规则、用户权限、登录方式、版本更新、备份与 API 令牌。',
             'topbarAction' => null,
             'user' => $admin,
             'stats' => $stats,
@@ -95,6 +106,13 @@ final class SettingsController
             'newToken' => is_array($newToken) ? $newToken : null,
             'system' => $system,
             'apiUploadUrl' => route_url('/api/v1/upload'),
+            'update' => $update,
+            'updateRequirements' => $updateRequirements,
+            'releasesPageUrl' => UpdateService::releasesPageUrl(),
+            'backups' => $backups,
+            'backupTotalBytes' => $backupTotalBytes,
+            'backupAvailable' => BackupService::available(),
+            'backupDirLabel' => 'data/backups/',
         ], 'layouts/app');
     }
 

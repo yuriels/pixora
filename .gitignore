@@ -1,0 +1,15 @@
+/config/config.php
+/config/install.lock
+/config/.config-*.php
+/data/*.sqlite
+/data/*.sqlite-*
+/data/*.bak-*
+/data/.install-*
+/data/logs/*
+!/data/logs/.gitkeep
+/public/uploads/i/
+!/public/uploads/index.html
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

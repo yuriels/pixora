@@ -27,8 +27,8 @@ final class Settings
         'smtp_password' => '',
         'smtp_from_email' => '',
         'smtp_from_name' => '',
-        'update_use_mirror' => '1',
-        'update_mirror_url' => 'https://cc.origir.com',
+        'update_use_mirror' => '0',
+        'update_mirror_url' => '',
     ];
 
     public static function all(): array

@@ -331,10 +331,16 @@ final class SettingsController
         $url = rtrim(trim((string) ($_POST['update_mirror_url'] ?? '')), '/');
         if ($url === '') {
             if ($enabled) {
-                flash('error', '开启国内镜像源前，请填写镜像地址，例如 https://cc.origir.com。');
+                flash('error', '开启国内镜像源前，请填写你自行部署的 cc-origir 镜像地址。');
                 $this->redirectSettings('update');
             }
-            $url = UpdateService::DEFAULT_MIRROR_URL;
+            Settings::setMany([
+                'update_use_mirror' => '0',
+                'update_mirror_url' => '',
+            ]);
+            UpdateService::clearCache();
+            flash('success', '更新源设置已保存：仅使用 GitHub Releases。');
+            $this->redirectSettings('update');
         }
         if (!filter_var($url, FILTER_VALIDATE_URL)) {
             flash('error', '国内镜像地址格式不正确，请填写完整的 http(s) 地址。');

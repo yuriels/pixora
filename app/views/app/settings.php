@@ -301,7 +301,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
         $updateReady = !empty($updateRequirements['ready']);
         $updateSources = is_array($update['sources'] ?? null) ? $update['sources'] : [];
         $updateMirrorEnabled = !empty($values['update_use_mirror']);
-        $updateMirrorUrl = (string) ($values['update_mirror_url'] ?? \Pixora\UpdateService::DEFAULT_MIRROR_URL);
+        $updateMirrorUrl = (string) ($values['update_mirror_url'] ?? '');
         $releaseSourceLabel = $release !== null ? (string) ($release['source_label'] ?? '') : '';
         $releaseSha = $release !== null ? (string) ($release['sha256'] ?? '') : '';
         $updateMissing = [];
@@ -324,7 +324,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <span class="panel-icon"><?= icon('refresh') ?></span>
                 <div>
                     <h2>版本更新</h2>
-                    <p>从 GitHub Releases 与国内镜像双源检测 Pixora 新版本：自动选择更高版本，版本相同时优先从国内镜像下载，并校验压缩包与 SHA-256。更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
+                    <p>默认从 GitHub Releases 检测 Pixora 新版本；如你在自己的服务器上部署了 cc-origir 国内镜像并在下方填写地址启用，也会同时检测国内镜像（自动选择更高版本，版本相同时优先从国内镜像下载）。下载后校验压缩包与 SHA-256，更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
                 </div>
             </header>
 
@@ -432,13 +432,13 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <input type="hidden" name="action" value="update_source">
                 <div class="update-source-form-head">
                     <strong><?= icon('globe') ?> 更新源设置</strong>
-                    <span>GitHub Releases 始终作为主源；国内镜像与 GitHub 同步，可在 GitHub 不可达时保证版本检测，并为国内服务器提供更快的更新包下载与 SHA-256 校验。</span>
+                    <span>GitHub Releases 始终作为主源。国内镜像默认关闭；请先在你自己的服务器部署 cc-origir，再把该站点地址填到下方并开启，才会参与更新检测。公共镜像不由本项目提供，请只填写你自行部署并信任的地址。</span>
                 </div>
                 <div class="toggle-list">
                     <label class="switch-row">
                         <span class="switch-copy">
-                            <strong>启用国内镜像源</strong>
-                            <span>同时检测 GitHub 与国内镜像，取版本号更高者；版本相同时优先从国内镜像下载。</span>
+                            <strong>启用国内镜像源（需先填写你自己的 cc-origir 地址）</strong>
+                            <span>开启后同时检测 GitHub 与下方填写的国内镜像，取版本号更高者；版本相同时优先从国内镜像下载。未填写地址时不会启用。</span>
                         </span>
                         <span class="switch">
                             <input type="checkbox" name="update_use_mirror" value="1"<?= $checked((bool) $updateMirrorEnabled) ?>>
@@ -448,12 +448,12 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 </div>
                 <div class="update-source-fields">
                     <label class="field field-grow">
-                        <span class="field-label">国内镜像地址 <em>默认 https://cc.origir.com</em></span>
+                        <span class="field-label">国内镜像地址 <em>填写你自行部署的 cc-origir 站点地址</em></span>
                         <span class="input-wrap">
                             <?= icon('globe') ?>
-                            <input type="url" name="update_mirror_url" value="<?= e($updateMirrorUrl) ?>" placeholder="https://cc.origir.com" spellcheck="false">
+                            <input type="url" name="update_mirror_url" value="<?= e($updateMirrorUrl) ?>" placeholder="https://cc.example.com" spellcheck="false">
                         </span>
-                        <span class="field-help">填写 cc-origir 站点根地址（如 <code>https://cc.origir.com</code>），或直接填写完整的 <code>…/repos/{owner}/{repo}/releases/latest</code> 地址。必须使用 HTTPS。</span>
+                        <span class="field-help">填写你自己部署的 cc-origir 站点根地址（如 <code>https://cc.example.com</code>），或完整的 <code>…/repos/{owner}/{repo}/releases/latest</code> 地址；开启镜像前必须填写，生产环境必须使用 HTTPS。留空并关闭开关则仅从 GitHub Releases 检测。</span>
                     </label>
                     <button type="submit" class="btn btn-ghost"><?= icon('check') ?>保存更新源</button>
                 </div>

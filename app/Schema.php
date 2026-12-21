@@ -7,10 +7,11 @@ use PDO;
 
 final class Schema
 {
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     public static function migrate(PDO $pdo): void
     {
+        $previousVersion = (int) $pdo->query('PRAGMA user_version')->fetchColumn();
         $statements = [
             "CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -122,6 +123,16 @@ final class Schema
                 $stmt->execute([$adminId]);
                 $stmt = $pdo->prepare('UPDATE api_tokens SET user_id = ? WHERE user_id IS NULL');
                 $stmt->execute([$adminId]);
+            }
+        }
+
+        // 1.3.0 曾在安装时写入公共默认镜像 cc.origir.com；1.3.1 起默认关闭国内镜像，
+        // 升级时清理这个出厂默认值（管理员自行填写的其他镜像地址保留）。
+        if ($previousVersion > 0 && $previousVersion < 4) {
+            $mirrorUrl = $pdo->query("SELECT value FROM settings WHERE key = 'update_mirror_url'")->fetchColumn();
+            $normalized = is_string($mirrorUrl) ? rtrim(trim($mirrorUrl), '/') : '';
+            if ($normalized === '' || $normalized === 'https://cc.origir.com') {
+                $pdo->exec("DELETE FROM settings WHERE key IN ('update_use_mirror', 'update_mirror_url')");
             }
         }
 

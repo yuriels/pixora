@@ -11,7 +11,7 @@
 - 图片处理：校验真实类型与文件头、JPEG EXIF 方向校正、清除元数据、生成缩略图、保留 GIF / 动态 WebP 原文件。
 - 图库管理：瀑布流网格、文件名/上传者搜索、格式筛选、排序、详情弹窗、一键复制多种格式链接、单张 / 批量删除。
 - API：Bearer Token 上传，返回原图直链、缩略图直链、Markdown、HTML、BBCode。
-- 版本更新：GitHub Releases 与国内镜像（默认 `https://cc.origir.com`，可关闭或更换地址）双源检测新版本，自动选择较高版本、同版本优先国内镜像下载；下载后校验大小、版本号、包结构及 SHA-256，一键覆盖更新，更新前自动完整备份，失败自动回滚；后台可查看各更新源状态。
+- 版本更新：默认仅从 GitHub Releases 检测新版本；如你自行部署了 cc-origir 国内镜像，可在“更新源设置”填写自己的镜像地址并开启双源检测，自动选择较高版本、同版本优先国内镜像下载；下载后校验大小、版本号、包结构及 SHA-256，一键覆盖更新，更新前自动完整备份，失败自动回滚；后台可查看各更新源状态。
 - 备份与恢复：一键创建包含程序代码、配置、数据库快照与全部上传图片的 ZIP 备份；支持下载、删除和一键恢复，恢复前自动再备份当前状态。
 - 设置：站点名称与地址、上传规则、用户与访问、登录方式与 SMTP / GitHub 配置、版本更新与更新源设置、备份、管理员密码、API 令牌。
 - 界面：全新展示风格的登录/注册页，后台概览与分区设置导航，普通用户独立界面，深浅色主题，所有资源本地化。
@@ -25,7 +25,7 @@
 | PHP | 8.2 或更高（推荐 8.3 / 8.4） |
 | 扩展 | `pdo_sqlite`、`gd`（含 JPEG / PNG / GIF 支持）、`fileinfo`、`mbstring` |
 | 可选 | WebP 支持（缩略图与头像优先输出 WebP；没有时自动回退为 JPEG / PNG）；`zip`（后台备份、恢复与自动更新需要）；`curl`（GitHub 登录与自动更新需要，未启用时自动更新会回退到 `allow_url_fopen` 流式请求） |
-| 可选外部服务 | 任意支持 SMTP 的发信服务（开启邮箱验证码登录时使用，不需要额外 PHP 扩展）；GitHub 网络（检查版本、自动更新与 GitHub 登录）；国内镜像 `https://cc.origir.com`（cc-origir，可与 GitHub 互备检测更新） |
+| 可选外部服务 | 任意支持 SMTP 的发信服务（开启邮箱验证码登录时使用，不需要额外 PHP 扩展）；GitHub 网络（检查版本、自动更新与 GitHub 登录）；可选：自行部署 cc-origir 国内镜像，并在后台“更新源设置”填写自己的镜像地址后启用 |
 | Web 服务器 | Nginx、Apache 或支持 PHP 的虚拟主机 |
 | 数据库 | 无需单独安装，使用 SQLite |
 
@@ -65,7 +65,13 @@
 1. 建议先在“设置 → 备份”点击“立即备份”并下载一份保存到服务器之外。
 2. 在“设置 → 版本更新”点击一键更新即可（1.2.0 起支持自动更新），也可以用 1.3.0 文件覆盖旧版本的 `app/`、`dev/`、`public/`、`README.md`，**保留** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/`。
 3. 首次访问时数据库会自动迁移（架构版本升到 3）：只新增 `users.avatar` 字段，原有账号、图片、令牌和设置全部保留。
-4. 1.3.0 默认启用国内镜像 `https://cc.origir.com` 与 GitHub Releases 双源检测更新，可在“设置 → 版本更新 → 更新源设置”关闭镜像或修改镜像地址。用户头像保存在 `public/uploads/avatars/`（首次上传时自动创建），替换、移除头像或删除用户时会清理旧文件。
+4. 1.3.0 曾在安装时默认启用国内镜像 `https://cc.origir.com` 与 GitHub Releases 双源检测更新（1.3.1 起已取消公共默认镜像，见下一节）。用户头像保存在 `public/uploads/avatars/`（首次上传时自动创建），替换、移除头像或删除用户时会清理旧文件。
+
+### 从 1.3.0 升级到 1.3.1
+
+1. 在“设置 → 版本更新”点击一键更新，或用 1.3.1 文件覆盖旧版本的 `app/`、`dev/`、`public/`、`README.md`，**保留** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/`。
+2. 1.3.1 移除了公共默认镜像 `cc.origir.com`：国内镜像默认关闭，不再随安装预置任何第三方镜像地址。升级时数据库会自动清理 1.3.0 写入的出厂默认镜像设置（架构版本升到 4，仅清理该默认设置，不改动用户、图片、令牌等数据；管理员在 1.3.0 中自行填写的其他镜像地址会被保留）。
+3. 如需国内镜像，请先在你自己的服务器部署 cc-origir（源码与说明见 cc-origir 项目），再进入“设置 → 版本更新 → 更新源设置”，填写**你自己部署的 cc-origir 站点地址**并开启开关后才会参与检测；未填写地址时开启会被拒绝。请只填写你自行部署并信任的地址。
 
 ### 目录权限示例
 
@@ -205,12 +211,13 @@ server {
   - 若使用兼容链接（`pretty_urls = false`），回调地址会带 `index.php?r=...` 查询参数，请在 GitHub 应用中完整复制设置页显示的地址。
 - **版本更新**：
   - 进入设置页时自动检查新版本，结果缓存 6 小时（全部更新源失败时缓存 15 分钟），也可以点击“检查更新”立即刷新；发现新版本后侧栏底部也会出现提示。
-  - 默认同时检测 [GitHub Releases](https://github.com/yuriels/pixora/releases) 与国内镜像 [cc.origir.com](https://cc.origir.com) 两个更新源：任一源无法访问时另一个源仍可正常检测；两边都可用时取版本号较高者，版本相同则优先选用国内镜像（镜像同步自 GitHub Releases，并提供更新包下载与 SHA-256 校验信息）。页面会展示每个源的状态（已选用 / 可用 / 失败原因）。
-  - 检测通过 GitHub API 兼容接口（`repos/yuriels/pixora/releases/latest`）完成，优先选择 Release 中的 `pixora-<版本>.zip` 附件，没有 ZIP 附件时回退到源提供的源码 zipball；国内镜像地址默认是 `https://cc.origir.com`，也可以填写完整的 `.../repos/{owner}/{repo}/releases/latest` 地址。
-  - 更新源设置：可在“版本更新 → 更新源设置”开关国内镜像、修改镜像地址。生产环境镜像地址必须使用 HTTPS（仅 `127.0.0.1` / `localhost` 调试可使用 HTTP），保存后会校验地址格式并立即清空更新缓存，下次检测按新配置执行。
+  - 默认只检测 [GitHub Releases](https://github.com/yuriels/pixora/releases) 一个更新源。如需国内镜像，请自行部署 cc-origir，并在“版本更新 → 更新源设置”填写自己的镜像地址、开启开关后才会参与检测；未填写地址时不会启用国内镜像，也不会访问任何预设的第三方镜像。启用后同时检测 GitHub 与你填写的国内镜像：任一源无法访问时另一个源仍可正常检测；两边都可用时取版本号较高者，版本相同则优先选用国内镜像。页面会展示每个源的状态（已选用 / 可用 / 失败原因）。
+  - 检测通过 GitHub API 兼容接口（`repos/yuriels/pixora/releases/latest`）完成，优先选择 Release 中的 `pixora-<版本>.zip` 附件，没有 ZIP 附件时回退到源提供的源码 zipball；国内镜像需填写你自行部署的 cc-origir 站点根地址，也可以填写完整的 `.../repos/{owner}/{repo}/releases/latest` 地址。
+  - 更新源设置：在“版本更新 → 更新源设置”开关国内镜像、填写/修改自己的镜像地址。开启镜像前必须填写地址；生产环境镜像地址必须使用 HTTPS（仅 `127.0.0.1` / `localhost` 调试可使用 HTTP），保存后会校验地址格式并立即清空更新缓存，下次检测按新配置执行。留空并关闭开关即仅从 GitHub Releases 检测。
+  - 安全提示：国内镜像只应填写你自行部署并完全信任的 cc-origir 地址；镜像本身被视为可信更新源，若使用不可信的公共镜像，可能面临服务被滥用、不可用或返回被篡改版本的风险。
   - 一键更新流程：下载到 `data/tmp/` → 校验压缩包大小、PK 头、安全与版本号（必须与 Release 标签一致且高于当前版本），若发布信息带 SHA-256（GitHub `digest` 或镜像 `digest` / `sha256` 字段）则同时校验下载文件的 SHA-256，不一致立即中止 → 自动创建“更新前自动备份” → 只覆盖 `app/`、`dev/`、`public/`（排除 `public/uploads/`）以及 `README.md`、`.gitignore` → 清理更新缓存与 OPcache。
   - 更新只替换程序文件，**不会修改** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/` 中的任何内容；覆盖过程中若出现写入失败，会立即从更新前备份自动回滚。
-  - 下载地址只允许 `api.github.com`、`github.com`、`codeload.github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`、`cc.origir.com` 以及当前配置的国内镜像域名（每一跳重定向都会重新校验），生产环境强制 HTTPS。
+  - 下载地址只允许 `api.github.com`、`github.com`、`codeload.github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com` 以及当前配置并启用的国内镜像域名（每一跳重定向都会重新校验），生产环境强制 HTTPS；未启用镜像时不会放行第三方域名。
   - 使用前提：PHP 已启用 `zip` 扩展，且 `app/`、`dev/`、`public/`、`data/` 对 PHP 运行用户可写；未启用 `curl` 时需允许 `allow_url_fopen`。环境不满足时页面会列出具体原因并禁用更新按钮。
   - GitHub API 未登录请求有速率限制（约每小时 60 次/IP），正常使用缓存不会触发；手动频繁点击“检查更新”可能收到暂时受限提示，可等待或依赖国内镜像源，稍后再试即可。
 - **备份与恢复**：
@@ -326,7 +333,7 @@ rm -rf data/backups data/tmp data/update-check.json public/uploads/i/*
 
 ### 发布新版本（维护者）
 
-后台更新默认读取 GitHub `https://api.github.com/repos/yuriels/pixora/releases/latest`，并在启用国内镜像时同时读取镜像的 `repos/yuriels/pixora/releases/latest`（cc-origir 与 GitHub Releases 同步）。只取最新正式 Release：
+后台更新默认读取 GitHub `https://api.github.com/repos/yuriels/pixora/releases/latest`；只有管理员自行部署 cc-origir 并在后台填写镜像地址、开启国内镜像后，才会同时读取该镜像的 `repos/yuriels/pixora/releases/latest`（cc-origir 与 GitHub Releases 同步）。只取最新正式 Release：
 
 1. 更新 `app/bootstrap.php` 中的 `PIXORA_VERSION`（例如 `1.3.0`），提交并打标签 `v1.3.0`，推送标签。
 2. 在 GitHub 创建 Release（tag 与版本号一致，不要勾选 Pre-release）。
@@ -335,9 +342,9 @@ rm -rf data/backups data/tmp data/update-check.json public/uploads/i/*
 
 ### 更新检查与下载的网络要求
 
-- 检查版本需要访问 `api.github.com`，下载更新包需要访问 `github.com`、`codeload.github.com`、`objects.githubusercontent.com` / `release-assets.githubusercontent.com`；启用国内镜像时还需要能访问镜像地址（默认 `cc.origir.com`）。
-- 服务器无法访问 GitHub 时，只要国内镜像可用，仍可正常检测并下载更新；全部更新源都失败时才显示失败原因并缓存 15 分钟，不影响图片上传、图库和其他功能。
-- 生产环境更新源强制 HTTPS；只允许 GitHub 域名与当前配置的国内镜像域名（包括重定向目标），其他域名一律拒绝。
+- 检查版本需要访问 `api.github.com`，下载更新包需要访问 `github.com`、`codeload.github.com`、`objects.githubusercontent.com` / `release-assets.githubusercontent.com`；如自行启用了国内镜像，还需要能访问你填写的镜像地址。
+- 服务器无法访问 GitHub 时，只要自行部署并启用的国内镜像可用，仍可正常检测并下载更新；全部更新源都失败时才显示失败原因并缓存 15 分钟，不影响图片上传、图库和其他功能。
+- 生产环境更新源强制 HTTPS；只允许 GitHub 域名与当前配置并启用的国内镜像域名（包括重定向目标），其他域名一律拒绝；Pixora 不预置任何公共镜像域名。
 
 ## 本地开发
 
@@ -437,7 +444,7 @@ sqlite3 data/pixora.sqlite "UPDATE settings SET value='1' WHERE key='allow_passw
 然后重新访问登录页。
 
 **检查更新提示失败或 GitHub API 受限？**  
-默认会同时检测 GitHub 与国内镜像 `https://cc.origir.com`，任一方可访问即可正常检测；如果两个源都失败，请检查服务器网络、DNS 与防火墙是否放行 `api.github.com` 和镜像域名，或在“设置 → 版本更新 → 更新源设置”确认国内镜像已启用且地址正确。GitHub 未登录 API 每小时约 60 次/IP，Pixora 会把结果缓存 6 小时；频繁手动点击“检查更新”可能触发“请求次数暂时受限”，可等待或依赖国内镜像源。检查失败不会影响上传、图库等正常功能。
+默认只检测 GitHub Releases；如果你自行部署了 cc-origir 并在“设置 → 版本更新 → 更新源设置”填写了自己的镜像地址且开启镜像，则会同时检测 GitHub 与你的国内镜像，任一方可访问即可正常检测。如果所有更新源都失败，请检查服务器网络、DNS 与防火墙是否放行 `api.github.com` 和你填写的镜像域名，并确认镜像地址填写正确、已开启开关。GitHub 未登录 API 每小时约 60 次/IP，Pixora 会把结果缓存 6 小时；频繁手动点击“检查更新”可能触发“请求次数暂时受限”，可等待或使用你自行部署的国内镜像。检查失败不会影响上传、图库等正常功能。
 
 **头像上传失败或提示不支持？**  
 头像需要 PHP 启用 `gd`（含 JPEG / PNG / GIF 支持，WebP 支持可选）与 `fileinfo` 扩展，并确保 `public/uploads/` 对 PHP 运行用户可写（头像保存在 `public/uploads/avatars/`）。支持 JPG / PNG / WebP / GIF，单张不超过 5 MB 且不能超过 PHP 的 `upload_max_filesize` / `post_max_size`；上传时会校验真实图片类型并重新编码，伪装成图片的文件会被拒绝。

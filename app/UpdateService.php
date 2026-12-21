@@ -11,7 +11,7 @@ use SplFileInfo;
 use Throwable;
 
 /**
- * 从 GitHub Releases 与国内镜像（默认 cc.origir.com）双源检测新版本，
+ * 从 GitHub Releases 与可选的国内镜像（需管理员自行部署 cc-origir 并填写地址后启用）双源检测新版本，
  * 并支持一键下载、SHA-256 校验、自动备份与覆盖更新。
  */
 final class UpdateService
@@ -19,7 +19,6 @@ final class UpdateService
     public const CACHE_TTL = 21600; // 成功结果缓存 6 小时
     public const ERROR_TTL = 900;   // 失败结果缓存 15 分钟
     public const CACHE_VERSION = 2;
-    public const DEFAULT_MIRROR_URL = 'https://cc.origir.com';
     private const MAX_DOWNLOAD_BYTES = 83886080; // 80 MB
     private const MAX_RELEASE_BODY = 12000;
 
@@ -30,7 +29,6 @@ final class UpdateService
         'objects.githubusercontent.com',
         'release-assets.githubusercontent.com',
         'raw.githubusercontent.com',
-        'cc.origir.com',
     ];
 
     public static function currentVersion(): string
@@ -67,22 +65,21 @@ final class UpdateService
         return 'yuriels/pixora';
     }
 
+    /**
+     * 国内镜像默认关闭；只有显式开启并填写了管理员自行部署的 cc-origir 地址后才会启用。
+     */
     public static function mirrorEnabled(): bool
     {
-        return setting_on('update_use_mirror', true);
+        return setting_on('update_use_mirror', false) && self::mirrorBaseUrl() !== '';
     }
 
     public static function mirrorBaseUrl(): string
     {
-        $url = trim((string) setting('update_mirror_url', ''));
-        if ($url === '') {
-            $url = self::DEFAULT_MIRROR_URL;
-        }
-        return rtrim($url, '/');
+        return rtrim(trim((string) setting('update_mirror_url', '')), '/');
     }
 
     /**
-     * 国内镜像的 GitHub 兼容 "latest release" 地址；未启用时返回 null。
+     * 国内镜像的 GitHub 兼容 "latest release" 地址；未启用或未填写地址时返回 null。
      */
     public static function mirrorReleaseApiUrl(): ?string
     {
@@ -90,6 +87,9 @@ final class UpdateService
             return null;
         }
         $base = self::mirrorBaseUrl();
+        if ($base === '') {
+            return null;
+        }
         if (preg_match('~/releases/latest/?$~i', $base)) {
             return $base;
         }

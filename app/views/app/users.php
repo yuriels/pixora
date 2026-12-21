@@ -65,7 +65,7 @@ $actionUrl = route_url('/app/users/action');
                         <tr class="<?= $isActive ? '' : 'is-disabled' ?>">
                             <td data-label="用户">
                                 <div class="user-cell">
-                                    <span class="avatar" aria-hidden="true"><?= e($initial) ?></span>
+                                    <?= avatar_html($row) ?>
                                     <div>
                                         <strong><?= e($row['username']) ?><?php if ($isSelf): ?> <span class="self-tag">当前</span><?php endif; ?></strong>
                                         <span class="user-email"><?= !empty($row['email']) ? e($row['email']) : '未设置邮箱' ?></span>

@@ -11,12 +11,15 @@ use SplFileInfo;
 use Throwable;
 
 /**
- * 从 GitHub Releases 检测新版本，并支持一键下载、校验、自动备份与覆盖更新。
+ * 从 GitHub Releases 与国内镜像（默认 cc.origir.com）双源检测新版本，
+ * 并支持一键下载、SHA-256 校验、自动备份与覆盖更新。
  */
 final class UpdateService
 {
     public const CACHE_TTL = 21600; // 成功结果缓存 6 小时
     public const ERROR_TTL = 900;   // 失败结果缓存 15 分钟
+    public const CACHE_VERSION = 2;
+    public const DEFAULT_MIRROR_URL = 'https://cc.origir.com';
     private const MAX_DOWNLOAD_BYTES = 83886080; // 80 MB
     private const MAX_RELEASE_BODY = 12000;
 
@@ -27,6 +30,7 @@ final class UpdateService
         'objects.githubusercontent.com',
         'release-assets.githubusercontent.com',
         'raw.githubusercontent.com',
+        'cc.origir.com',
     ];
 
     public static function currentVersion(): string
@@ -55,40 +59,199 @@ final class UpdateService
         return $custom !== '' ? $custom : 'https://github.com/yuriels/pixora/releases';
     }
 
+    public static function repoSlug(): string
+    {
+        if (preg_match('~^https?://[^/]+/repos/([^/]+)/([^/]+)/releases~i', self::releaseApiUrl(), $m)) {
+            return $m[1] . '/' . $m[2];
+        }
+        return 'yuriels/pixora';
+    }
+
+    public static function mirrorEnabled(): bool
+    {
+        return setting_on('update_use_mirror', true);
+    }
+
+    public static function mirrorBaseUrl(): string
+    {
+        $url = trim((string) setting('update_mirror_url', ''));
+        if ($url === '') {
+            $url = self::DEFAULT_MIRROR_URL;
+        }
+        return rtrim($url, '/');
+    }
+
     /**
-     * 查询最新 Release。默认使用缓存，force=true 时强制访问 GitHub。
+     * 国内镜像的 GitHub 兼容 "latest release" 地址；未启用时返回 null。
+     */
+    public static function mirrorReleaseApiUrl(): ?string
+    {
+        if (!self::mirrorEnabled()) {
+            return null;
+        }
+        $base = self::mirrorBaseUrl();
+        if (preg_match('~/releases/latest/?$~i', $base)) {
+            return $base;
+        }
+        return $base . '/repos/' . self::repoSlug() . '/releases/latest';
+    }
+
+    public static function clearCache(): void
+    {
+        $file = DATA_PATH . '/update-check.json';
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * @return array<int, array{key:string,label:string,url:string,kind:string}>
+     */
+    private static function configuredSources(): array
+    {
+        $sources = [[
+            'key' => 'github',
+            'label' => 'GitHub Releases',
+            'url' => self::releaseApiUrl(),
+            'kind' => 'github',
+        ]];
+        $mirrorUrl = self::mirrorReleaseApiUrl();
+        if ($mirrorUrl !== null) {
+            $sources[] = [
+                'key' => 'mirror',
+                'label' => '国内镜像',
+                'url' => $mirrorUrl,
+                'kind' => 'mirror',
+            ];
+        }
+        return $sources;
+    }
+
+    private static function sourceFingerprint(): string
+    {
+        return hash('sha256', json_encode([
+            self::releaseApiUrl(),
+            self::mirrorReleaseApiUrl(),
+            self::releasesPageUrl(),
+        ]) ?: '');
+    }
+
+    /**
+     * 查询最新 Release：同时检测 GitHub 与国内镜像（如已启用），按版本号取高者；
+     * 版本相同时优先使用国内镜像下载。默认使用缓存，force=true 时强制访问更新源。
      *
      * @return array<string, mixed>
      */
     public static function check(bool $force = false): array
     {
         $cache = self::readCache();
-        if (!$force && is_array($cache) && isset($cache['checked_at'])) {
+        $fingerprint = self::sourceFingerprint();
+        if (!$force
+            && is_array($cache)
+            && (int) ($cache['cache_version'] ?? 0) === self::CACHE_VERSION
+            && (string) ($cache['fingerprint'] ?? '') === $fingerprint
+            && isset($cache['checked_at'])
+        ) {
             $ttl = !empty($cache['ok']) ? self::CACHE_TTL : self::ERROR_TTL;
             if (time() - (int) $cache['checked_at'] < $ttl) {
                 return self::decorate($cache, true);
             }
         }
 
-        try {
-            $release = self::fetchLatestRelease();
+        $candidates = [];
+        $sourcesStatus = [];
+        $errors = [];
+        foreach (self::configuredSources() as $source) {
+            $status = [
+                'key' => $source['key'],
+                'label' => $source['label'],
+                'url' => $source['url'],
+                'kind' => $source['kind'],
+                'ok' => false,
+                'version' => null,
+                'tag' => null,
+                'error' => null,
+                'selected' => false,
+            ];
+            try {
+                $release = self::fetchLatestRelease($source);
+                $candidates[] = $release;
+                $status['ok'] = true;
+                $status['version'] = $release['version'];
+                $status['tag'] = $release['tag'];
+            } catch (Throwable $e) {
+                $status['error'] = $e->getMessage();
+                $errors[] = $source['label'] . '：' . $e->getMessage();
+                app_log('update source failed', [
+                    'source' => $source['key'],
+                    'url' => $source['url'],
+                    'error' => $e->getMessage(),
+                ]);
+            }
+            $sourcesStatus[] = $status;
+        }
+
+        if ($candidates !== []) {
+            $release = self::pickRelease($candidates);
+            foreach ($sourcesStatus as &$status) {
+                $status['selected'] = ($release['source'] ?? '') === $status['key'];
+            }
+            unset($status);
             $entry = [
                 'checked_at' => time(),
                 'ok' => true,
                 'error' => null,
                 'release' => $release,
+                'sources' => $sourcesStatus,
             ];
-        } catch (Throwable $e) {
-            app_log('update check failed', ['error' => $e->getMessage()]);
+        } else {
+            $error = count($errors) === 1 ? $errors[0] : '所有更新源均无法访问：' . implode('；', $errors);
             $entry = [
                 'checked_at' => time(),
                 'ok' => false,
-                'error' => $e->getMessage(),
+                'error' => $error,
                 'release' => null,
+                'sources' => $sourcesStatus,
             ];
         }
+        $entry['cache_version'] = self::CACHE_VERSION;
+        $entry['fingerprint'] = $fingerprint;
         self::writeCache($entry);
         return self::decorate($entry, false);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $candidates
+     * @return array<string, mixed>
+     */
+    private static function pickRelease(array $candidates): array
+    {
+        usort($candidates, static function (array $a, array $b): int {
+            $cmp = version_compare((string) $b['version'], (string) $a['version']);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            $rank = static function (array $release): int {
+                return (($release['asset_source'] ?? '') === 'asset' ? 4 : 0)
+                    + (($release['source'] ?? '') === 'mirror' ? 2 : 0)
+                    + (!empty($release['sha256']) ? 1 : 0);
+            };
+            return $rank($b) <=> $rank($a);
+        });
+        $chosen = $candidates[0];
+        if (empty($chosen['sha256'])) {
+            foreach ($candidates as $other) {
+                if ((string) $other['version'] === (string) $chosen['version']
+                    && (string) ($other['asset_name'] ?? '') === (string) ($chosen['asset_name'] ?? '')
+                    && !empty($other['sha256'])
+                ) {
+                    $chosen['sha256'] = (string) $other['sha256'];
+                    $chosen['sha256_from'] = (string) ($other['source_label'] ?? $other['source'] ?? '');
+                    break;
+                }
+            }
+        }
+        return $chosen;
     }
 
     /**
@@ -100,6 +263,9 @@ final class UpdateService
     {
         $cache = self::readCache();
         if (!is_array($cache) || empty($cache['ok'])) {
+            return null;
+        }
+        if ((int) ($cache['cache_version'] ?? 0) !== self::CACHE_VERSION || (string) ($cache['fingerprint'] ?? '') !== self::sourceFingerprint()) {
             return null;
         }
         if (time() - (int) ($cache['checked_at'] ?? 0) > 7 * 86400) {
@@ -179,7 +345,12 @@ final class UpdateService
             $workDir = Filesystem::uniqueDir(DATA_PATH . '/tmp', 'update-');
             try {
                 $zipPath = $workDir . '/package.zip';
-                self::downloadRelease((string) ($release['download_url'] ?? ''), $zipPath, isset($release['expected_size']) ? (int) $release['expected_size'] : null);
+                self::downloadRelease(
+                    (string) ($release['download_url'] ?? ''),
+                    $zipPath,
+                    isset($release['expected_size']) ? (int) $release['expected_size'] : null,
+                    (string) ($release['sha256'] ?? '')
+                );
 
                 $extractDir = $workDir . '/extract';
                 ZipUtil::extractSafely($zipPath, $extractDir);
@@ -251,45 +422,48 @@ final class UpdateService
     }
 
     /**
+     * @param array{key:string,label:string,url:string,kind:string} $source
      * @return array<string, mixed>
      */
-    private static function fetchLatestRelease(): array
+    private static function fetchLatestRelease(array $source): array
     {
+        $label = $source['label'];
+        $kind = $source['kind'];
         $response = self::requestWithRedirects(
-            self::releaseApiUrl(),
+            $source['url'],
             [
                 'Accept: application/vnd.github+json',
                 'X-GitHub-Api-Version: 2022-11-28',
                 'User-Agent: Pixora/' . PIXORA_VERSION,
             ],
             2097152,
-            6,
-            3
+            8,
+            4
         );
         $status = (int) $response['status'];
         $body = (string) ($response['body'] ?? '');
         if ($status === 404) {
-            throw new RuntimeException('GitHub 仓库还没有发布可用的 Release。');
+            throw new RuntimeException($kind === 'github' ? 'GitHub 仓库还没有发布可用的 Release。' : $label . '尚未同步该项目的 Release。');
         }
         if ($status === 403 || $status === 429) {
             $data = json_decode($body, true);
             $message = is_array($data) && isset($data['message']) ? (string) $data['message'] : '';
-            if (stripos($message, 'rate limit') !== false) {
+            if ($kind === 'github' && stripos($message, 'rate limit') !== false) {
                 throw new RuntimeException('GitHub API 请求次数暂时受限，请稍后再试。');
             }
-            throw new RuntimeException('GitHub API 拒绝了请求（HTTP ' . $status . '）。');
+            throw new RuntimeException($label . '拒绝了请求（HTTP ' . $status . '）。');
         }
         if ($status < 200 || $status >= 300) {
-            throw new RuntimeException('GitHub API 返回异常状态（HTTP ' . $status . '）。');
+            throw new RuntimeException($label . '返回异常状态（HTTP ' . $status . '）。');
         }
         $data = json_decode($body, true);
         if (!is_array($data)) {
-            throw new RuntimeException('GitHub Release 返回了无法解析的数据。');
+            throw new RuntimeException($label . '返回了无法解析的数据。');
         }
         $tag = (string) ($data['tag_name'] ?? '');
         $version = self::normalizeVersion($tag);
         if ($version === null) {
-            throw new RuntimeException('最新 Release 的版本号格式无法识别：' . $tag);
+            throw new RuntimeException($label . '最新 Release 的版本号格式无法识别：' . $tag);
         }
 
         $bodyText = is_string($data['body'] ?? null) ? (string) $data['body'] : '';
@@ -300,7 +474,8 @@ final class UpdateService
         $assetUrl = null;
         $assetName = null;
         $expectedSize = null;
-        $source = 'zipball';
+        $sha256 = null;
+        $sourceType = 'zipball';
         $assets = is_array($data['assets'] ?? null) ? $data['assets'] : [];
         $preferred = null;
         $fallback = null;
@@ -313,7 +488,12 @@ final class UpdateService
             if ($name === '' || $url === '' || !preg_match('/\.zip$/i', $name)) {
                 continue;
             }
-            $item = ['name' => $name, 'url' => $url, 'size' => isset($asset['size']) ? (int) $asset['size'] : null];
+            $item = [
+                'name' => $name,
+                'url' => $url,
+                'size' => isset($asset['size']) ? (int) $asset['size'] : null,
+                'sha256' => self::normalizeDigest($asset['digest'] ?? null) ?? self::normalizeDigest($asset['sha256'] ?? null),
+            ];
             if (strcasecmp($name, 'pixora-' . $version . '.zip') === 0) {
                 $preferred = $item;
                 break;
@@ -329,7 +509,8 @@ final class UpdateService
             $assetUrl = $chosen['url'];
             $assetName = $chosen['name'];
             $expectedSize = $chosen['size'];
-            $source = 'asset';
+            $sha256 = $chosen['sha256'];
+            $sourceType = 'asset';
         } else {
             $zipball = is_string($data['zipball_url'] ?? null) ? (string) $data['zipball_url'] : '';
             if ($zipball === '') {
@@ -353,12 +534,27 @@ final class UpdateService
             'body' => $bodyText,
             'download_url' => (string) $assetUrl,
             'asset_name' => (string) $assetName,
-            'asset_source' => $source,
+            'asset_source' => $sourceType,
             'expected_size' => $expectedSize,
+            'sha256' => $sha256,
+            'source' => $source['key'],
+            'source_label' => $label,
         ];
     }
 
-    private static function downloadRelease(string $url, string $destination, ?int $expectedSize): void
+    private static function normalizeDigest(mixed $value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        $value = strtolower(trim($value));
+        if (preg_match('/^(?:sha256:)?([0-9a-f]{64})$/', $value, $m)) {
+            return $m[1];
+        }
+        return null;
+    }
+
+    private static function downloadRelease(string $url, string $destination, ?int $expectedSize, string $expectedSha256 = ''): void
     {
         if ($url === '') {
             throw new RuntimeException('Release 缺少下载地址。');
@@ -385,6 +581,12 @@ final class UpdateService
         $head = @file_get_contents($destination, false, null, 0, 4);
         if (!is_string($head) || !str_starts_with($head, 'PK')) {
             throw new RuntimeException('下载的文件不是有效的 ZIP 压缩包。');
+        }
+        if ($expectedSha256 !== '') {
+            $actualSha = hash_file('sha256', $destination);
+            if (!is_string($actualSha) || !hash_equals(strtolower($expectedSha256), strtolower($actualSha))) {
+                throw new RuntimeException('下载的更新包 SHA-256 校验失败，已中止更新。');
+            }
         }
     }
 
@@ -514,7 +716,7 @@ final class UpdateService
     private static function streamOnce(string $url, array $headers, int $maxBytes, int $timeout, ?string $saveTo): array
     {
         if (!filter_var((string) ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
-            throw new RuntimeException('服务器未启用 cURL 扩展且禁用了 allow_url_fopen，无法访问 GitHub。');
+            throw new RuntimeException('服务器未启用 cURL 扩展且禁用了 allow_url_fopen，无法访问更新源。');
         }
         $context = stream_context_create([
             'http' => [
@@ -616,12 +818,13 @@ final class UpdateService
             throw new RuntimeException('更新地址格式无效。');
         }
         $extraHosts = self::extraHosts();
-        $allowed = array_values(array_unique(array_merge(self::ALLOWED_HOSTS, $extraHosts)));
+        $mirrorHosts = self::mirrorHosts();
+        $allowed = array_values(array_unique(array_merge(self::ALLOWED_HOSTS, $extraHosts, $mirrorHosts)));
         if (!in_array($host, $allowed, true)) {
-            throw new RuntimeException('更新地址不在允许的 GitHub 域名内（' . $host . '）。');
+            throw new RuntimeException('更新地址不在允许的更新源域名内（' . $host . '）。');
         }
         if ($scheme === 'https') {
-            if ($port !== null && !in_array((int) $port, [443], true) && !in_array($host, $extraHosts, true)) {
+            if ($port !== null && (int) $port !== 443 && !in_array($host, array_merge($extraHosts, $mirrorHosts), true)) {
                 throw new RuntimeException('更新地址使用了不允许的端口。');
             }
             return;
@@ -629,6 +832,20 @@ final class UpdateService
         if (!in_array($host, ['127.0.0.1', 'localhost'], true) || !in_array($host, $extraHosts, true)) {
             throw new RuntimeException('更新地址必须使用 HTTPS。');
         }
+    }
+
+    /**
+     * 当前配置的国内镜像主机名（仅在启用镜像时放行）。
+     *
+     * @return array<int, string>
+     */
+    private static function mirrorHosts(): array
+    {
+        if (!self::mirrorEnabled()) {
+            return [];
+        }
+        $host = strtolower((string) parse_url(self::mirrorBaseUrl(), PHP_URL_HOST));
+        return $host !== '' ? [$host] : [];
     }
 
     /**
@@ -840,6 +1057,23 @@ final class UpdateService
     private static function decorate(array $entry, bool $fromCache): array
     {
         $release = is_array($entry['release'] ?? null) ? $entry['release'] : null;
+        $sources = [];
+        foreach ((array) ($entry['sources'] ?? []) as $source) {
+            if (!is_array($source)) {
+                continue;
+            }
+            $sources[] = [
+                'key' => (string) ($source['key'] ?? ''),
+                'label' => (string) ($source['label'] ?? ''),
+                'url' => (string) ($source['url'] ?? ''),
+                'kind' => (string) ($source['kind'] ?? ''),
+                'ok' => !empty($source['ok']),
+                'version' => isset($source['version']) && $source['version'] !== null ? (string) $source['version'] : null,
+                'tag' => isset($source['tag']) && $source['tag'] !== null ? (string) $source['tag'] : null,
+                'error' => isset($source['error']) && $source['error'] !== '' ? (string) $source['error'] : null,
+                'selected' => !empty($source['selected']),
+            ];
+        }
         $checkedAt = (int) ($entry['checked_at'] ?? 0);
         $status = [
             'ok' => (bool) ($entry['ok'] ?? false),
@@ -847,6 +1081,7 @@ final class UpdateService
             'current' => PIXORA_VERSION,
             'latest' => is_array($release) ? (string) ($release['version'] ?? '') : null,
             'release' => $release,
+            'sources' => $sources,
             'checked_at' => $checkedAt,
             'checked_at_label' => $checkedAt > 0 ? date('Y-m-d H:i', $checkedAt) : '尚未检查',
             'from_cache' => $fromCache,

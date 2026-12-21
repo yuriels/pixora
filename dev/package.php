@@ -52,6 +52,7 @@ $excludePrefixes = [
     'data/pixora.sqlite',
     'data/.install-',
     'public/uploads/i/',
+    'public/uploads/avatars/',
     'data/',
 ];
 $rootNorm = rtrim(str_replace('\\', '/', $root), '/');

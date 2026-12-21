@@ -80,7 +80,7 @@ $navItems = [
             </div>
 
             <div class="account">
-                <span class="avatar" aria-hidden="true"><?= e($initial) ?></span>
+                <?= avatar_html($user) ?>
                 <span class="account-name" title="<?= e($user['username'] ?? '') ?>"><?= e($user['username'] ?? '') ?></span>
                 <div class="account-actions">
                     <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">

@@ -125,6 +125,29 @@ function image_url(?string $relativePath): string
     return base_url() . '/uploads/' . ltrim($relativePath, '/');
 }
 
+function avatar_url(?array $user): string
+{
+    $relative = is_array($user) ? (string) ($user['avatar'] ?? '') : '';
+    if ($relative === '' || !preg_match('~^avatars/[A-Za-z0-9._-]+$~', $relative)) {
+        return '';
+    }
+    return image_url($relative);
+}
+
+/**
+ * 输出用户头像 HTML：已上传头像显示图片，否则回退为首字母方块。
+ */
+function avatar_html(array $user, string $extraClass = ''): string
+{
+    $classes = trim('avatar ' . $extraClass);
+    $url = avatar_url($user);
+    if ($url !== '') {
+        return '<span class="' . e($classes) . ' avatar-has-image" aria-hidden="true"><img src="' . e($url) . '" alt="" loading="lazy" decoding="async"></span>';
+    }
+    $initial = mb_strtoupper(mb_substr((string) ($user['username'] ?? 'U'), 0, 1, 'UTF-8'), 'UTF-8');
+    return '<span class="' . e($classes) . '" aria-hidden="true">' . e($initial) . '</span>';
+}
+
 function redirect(string $url, int $status = 302): never
 {
     header('Location: ' . $url, true, $status);

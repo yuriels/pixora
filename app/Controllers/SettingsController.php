@@ -86,6 +86,8 @@ final class SettingsController
                 'smtp_username' => (string) setting('smtp_username', ''),
                 'smtp_from_email' => (string) setting('smtp_from_email', ''),
                 'smtp_from_name' => (string) setting('smtp_from_name', ''),
+                'update_use_mirror' => UpdateService::mirrorEnabled(),
+                'update_mirror_url' => UpdateService::mirrorBaseUrl(),
             ],
             'hasGithubSecret' => $githubSecretSaved,
             'hasSmtpPassword' => $smtpPasswordSaved,
@@ -136,6 +138,9 @@ final class SettingsController
                 break;
             case 'auth_methods':
                 $this->updateAuthMethods();
+                break;
+            case 'update_source':
+                $this->updateSourceSettings();
                 break;
             case 'test_email':
                 $this->testEmail();
@@ -318,6 +323,47 @@ final class SettingsController
         Settings::setMany($save);
         flash('success', '登录方式设置已保存。');
         $this->redirectSettings('auth');
+    }
+
+    private function updateSourceSettings(): void
+    {
+        $enabled = isset($_POST['update_use_mirror']);
+        $url = rtrim(trim((string) ($_POST['update_mirror_url'] ?? '')), '/');
+        if ($url === '') {
+            if ($enabled) {
+                flash('error', '开启国内镜像源前，请填写镜像地址，例如 https://cc.origir.com。');
+                $this->redirectSettings('update');
+            }
+            $url = UpdateService::DEFAULT_MIRROR_URL;
+        }
+        if (!filter_var($url, FILTER_VALIDATE_URL)) {
+            flash('error', '国内镜像地址格式不正确，请填写完整的 http(s) 地址。');
+            $this->redirectSettings('update');
+        }
+        $parts = parse_url($url);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+            flash('error', '国内镜像地址必须以 https:// 开头。');
+            $this->redirectSettings('update');
+        }
+        if (isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
+            flash('error', '国内镜像地址不能包含查询参数、锚点或账号信息。');
+            $this->redirectSettings('update');
+        }
+        if ($scheme !== 'https' && !in_array($host, ['127.0.0.1', 'localhost'], true)) {
+            flash('error', '国内镜像地址必须使用 HTTPS（本机地址除外）。');
+            $this->redirectSettings('update');
+        }
+        Settings::setMany([
+            'update_use_mirror' => $enabled ? '1' : '0',
+            'update_mirror_url' => $url,
+        ]);
+        UpdateService::clearCache();
+        flash('success', $enabled
+            ? '更新源设置已保存：GitHub Releases + 国内镜像（' . $url . '）。'
+            : '更新源设置已保存：仅使用 GitHub Releases。');
+        $this->redirectSettings('update');
     }
 
     private function testEmail(): void

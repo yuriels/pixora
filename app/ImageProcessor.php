@@ -262,7 +262,7 @@ final class ImageProcessor
         };
     }
 
-    private static function applyOrientation(GdImage $image, string $ext, string $path): GdImage
+    public static function applyOrientation(GdImage $image, string $ext, string $path): GdImage
     {
         if ($ext !== 'jpg' || !function_exists('exif_read_data')) {
             return $image;

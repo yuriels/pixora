@@ -7,7 +7,7 @@ use PDO;
 
 final class Schema
 {
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     public static function migrate(PDO $pdo): void
     {
@@ -26,6 +26,7 @@ final class Schema
                 password_set INTEGER NOT NULL DEFAULT 1,
                 github_id TEXT,
                 github_login TEXT,
+                avatar TEXT,
                 last_login_at TEXT,
                 created_at TEXT NOT NULL
             )",
@@ -88,6 +89,7 @@ final class Schema
         self::ensureColumn($pdo, 'users', 'password_set', 'INTEGER NOT NULL DEFAULT 1');
         self::ensureColumn($pdo, 'users', 'github_id', 'TEXT');
         self::ensureColumn($pdo, 'users', 'github_login', 'TEXT');
+        self::ensureColumn($pdo, 'users', 'avatar', 'TEXT');
         self::ensureColumn($pdo, 'users', 'last_login_at', 'TEXT');
 
         self::ensureColumn($pdo, 'images', 'user_id', 'INTEGER');

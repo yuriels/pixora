@@ -146,6 +146,51 @@
 
     UI.iconMarkup = iconMarkup;
 
+    // 账户中心：选择头像后即时预览（实际裁剪与保存由服务端完成）。
+    var avatarInputs = document.querySelectorAll('[data-avatar-input]');
+    if (avatarInputs.length) {
+        var avatarPreviewUrl = null;
+        avatarInputs.forEach(function (input) {
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+                if (!file) {
+                    return;
+                }
+                var allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+                var maxMb = parseFloat(input.getAttribute('data-avatar-max-mb') || '5') || 5;
+                if (allowed.indexOf(file.type) === -1) {
+                    UI.toast('头像仅支持 JPG、PNG、WebP 或 GIF 图片', 'error');
+                    input.value = '';
+                    return;
+                }
+                if (file.size <= 0) {
+                    UI.toast('头像文件为空，请重新选择', 'error');
+                    input.value = '';
+                    return;
+                }
+                if (file.size > maxMb * 1024 * 1024) {
+                    UI.toast('头像图片不能超过 ' + maxMb + ' MB', 'error');
+                    input.value = '';
+                    return;
+                }
+                var preview = document.querySelector('[data-avatar-preview]');
+                if (!preview) {
+                    return;
+                }
+                if (avatarPreviewUrl && window.URL && URL.revokeObjectURL) {
+                    URL.revokeObjectURL(avatarPreviewUrl);
+                }
+                avatarPreviewUrl = URL.createObjectURL(file);
+                var img = document.createElement('img');
+                img.src = avatarPreviewUrl;
+                img.alt = '头像预览';
+                preview.innerHTML = '';
+                preview.appendChild(img);
+                UI.toast('已选择图片，点击“保存头像”生效', 'info');
+            });
+        });
+    }
+
     // 上传或删除后刷新侧栏里的图片数量与存储占用。
     UI.refreshStats = function () {
         var cfg = window.PIXORA || {};

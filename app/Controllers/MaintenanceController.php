@@ -22,7 +22,8 @@ final class MaintenanceController
             $status = UpdateService::check(true);
             if (!empty($status['ok'])) {
                 if (!empty($status['has_update'])) {
-                    flash('success', '发现新版本 v' . (string) $status['latest'] . '（当前 v' . PIXORA_VERSION . '）。');
+                    $sourceLabel = (string) ($status['release']['source_label'] ?? 'GitHub Releases');
+                    flash('success', '发现新版本 v' . (string) $status['latest'] . '（来源：' . $sourceLabel . '，当前 v' . PIXORA_VERSION . '）。');
                 } else {
                     flash('success', '检查完成：当前 v' . PIXORA_VERSION . ' 已是最新版本。');
                 }

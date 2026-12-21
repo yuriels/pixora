@@ -5,17 +5,18 @@
 - 安装向导：环境自检 → 站点信息 → 管理员账号 → 自动写入配置、建库、锁定安装。
 - 网页上传：点击选择、拖拽、`Ctrl + V` 粘贴截图、多文件队列、进度条、失败重试。
 - 多用户与权限：管理员后台（`/app`）与普通用户独立工作台（`/u`）；图片按账号隔离，可在后台开关普通用户上传与新用户注册。
-- 注册与登录：账号密码（用户名或邮箱）、邮箱验证码（SMTP）、GitHub OAuth；每种方式均可在后台开启/关闭并配置。普通用户可在账户中心修改邮箱、密码和绑定 GitHub。
-- 用户管理：后台查看用户、图片数量与占用，停用/恢复账号，或删除用户及其图片。
+- 注册与登录：账号密码（用户名或邮箱）、邮箱验证码（SMTP）、GitHub OAuth；每种方式均可在后台开启/关闭并配置。普通用户可在账户中心修改头像、邮箱、密码和绑定 GitHub。
+- 个人头像：在账户中心上传 JPG / PNG / WebP / GIF（≤ 5 MB），自动居中裁剪为 256×256 正方形并输出为 WebP（不支持 WebP 时回退 PNG / JPEG）；全站显示上传头像，可随时移除恢复首字母头像。
+- 用户管理：后台查看用户与头像、图片数量与占用，停用/恢复账号，或删除用户及其图片与头像。
 - 图片处理：校验真实类型与文件头、JPEG EXIF 方向校正、清除元数据、生成缩略图、保留 GIF / 动态 WebP 原文件。
 - 图库管理：瀑布流网格、文件名/上传者搜索、格式筛选、排序、详情弹窗、一键复制多种格式链接、单张 / 批量删除。
 - API：Bearer Token 上传，返回原图直链、缩略图直链、Markdown、HTML、BBCode。
-- 版本更新：后台自动从 GitHub Releases 检测新版本，显示更新说明；一键下载、校验并覆盖更新，更新前自动完整备份，失败自动回滚。
+- 版本更新：GitHub Releases 与国内镜像（默认 `https://cc.origir.com`，可关闭或更换地址）双源检测新版本，自动选择较高版本、同版本优先国内镜像下载；下载后校验大小、版本号、包结构及 SHA-256，一键覆盖更新，更新前自动完整备份，失败自动回滚；后台可查看各更新源状态。
 - 备份与恢复：一键创建包含程序代码、配置、数据库快照与全部上传图片的 ZIP 备份；支持下载、删除和一键恢复，恢复前自动再备份当前状态。
-- 设置：站点名称与地址、上传规则、用户与访问、登录方式与 SMTP / GitHub 配置、版本更新、备份、管理员密码、API 令牌。
+- 设置：站点名称与地址、上传规则、用户与访问、登录方式与 SMTP / GitHub 配置、版本更新与更新源设置、备份、管理员密码、API 令牌。
 - 界面：全新展示风格的登录/注册页，后台概览与分区设置导航，普通用户独立界面，深浅色主题，所有资源本地化。
 
-> 当前版本（1.2.0）定位为个人和小团队的自托管图床：单管理员 + 多普通用户、本地存储、SQLite。多管理员、相册、过期时间、对象存储等放在后续版本。
+> 当前版本（1.3.0）定位为个人和小团队的自托管图床：单管理员 + 多普通用户、本地存储、SQLite。多管理员、相册、过期时间、对象存储等放在后续版本。
 
 ## 环境要求
 
@@ -23,8 +24,8 @@
 |---|---|
 | PHP | 8.2 或更高（推荐 8.3 / 8.4） |
 | 扩展 | `pdo_sqlite`、`gd`（含 JPEG / PNG / GIF 支持）、`fileinfo`、`mbstring` |
-| 可选 | WebP 支持（缩略图优先输出 WebP；没有时自动回退为 JPEG）；`zip`（后台备份、恢复与自动更新需要）；`curl`（GitHub 登录与自动更新需要，未启用时自动更新会回退到 `allow_url_fopen` 流式请求） |
-| 可选外部服务 | 任意支持 SMTP 的发信服务（开启邮箱验证码登录时使用，不需要额外 PHP 扩展）；GitHub 网络（检查版本、自动更新与 GitHub 登录） |
+| 可选 | WebP 支持（缩略图与头像优先输出 WebP；没有时自动回退为 JPEG / PNG）；`zip`（后台备份、恢复与自动更新需要）；`curl`（GitHub 登录与自动更新需要，未启用时自动更新会回退到 `allow_url_fopen` 流式请求） |
+| 可选外部服务 | 任意支持 SMTP 的发信服务（开启邮箱验证码登录时使用，不需要额外 PHP 扩展）；GitHub 网络（检查版本、自动更新与 GitHub 登录）；国内镜像 `https://cc.origir.com`（cc-origir，可与 GitHub 互备检测更新） |
 | Web 服务器 | Nginx、Apache 或支持 PHP 的虚拟主机 |
 | 数据库 | 无需单独安装，使用 SQLite |
 
@@ -58,6 +59,13 @@
 4. 进入“设置 → 版本更新 / 备份”即可使用新功能。`data/backups/` 与 `data/tmp/` 会在首次使用时自动创建。
 
 > 1.2.0 起后台提供一键自动更新，后续版本可以直接在“设置 → 版本更新”完成升级，不需要再手工覆盖文件；前提是服务器已启用 `zip` 扩展且 PHP 运行用户对这些程序目录有写权限。
+
+### 从 1.2.x 升级到 1.3.0
+
+1. 建议先在“设置 → 备份”点击“立即备份”并下载一份保存到服务器之外。
+2. 在“设置 → 版本更新”点击一键更新即可（1.2.0 起支持自动更新），也可以用 1.3.0 文件覆盖旧版本的 `app/`、`dev/`、`public/`、`README.md`，**保留** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/`。
+3. 首次访问时数据库会自动迁移（架构版本升到 3）：只新增 `users.avatar` 字段，原有账号、图片、令牌和设置全部保留。
+4. 1.3.0 默认启用国内镜像 `https://cc.origir.com` 与 GitHub Releases 双源检测更新，可在“设置 → 版本更新 → 更新源设置”关闭镜像或修改镜像地址。用户头像保存在 `public/uploads/avatars/`（首次上传时自动创建），替换、移除头像或删除用户时会清理旧文件。
 
 ### 目录权限示例
 
@@ -177,6 +185,7 @@ server {
 
 ### 账户中心（`/u/account`）
 
+- 修改个人头像：支持 JPG / PNG / WebP / GIF，单张不超过 5 MB（同时受 PHP 上传限制约束）；保存时在服务器端校验真实图片类型，居中裁剪为 256×256 正方形并重新编码输出为 WebP（服务器不支持 WebP 时回退 PNG / JPEG），保留透明底并清除 EXIF 等元数据。选择图片时浏览器会即时预览并先做格式 / 大小校验；新头像保存成功后自动删除旧头像，也可以点击“移除当前头像”恢复用户名首字母头像。头像会显示在个人空间顶部、管理台侧栏、账户页、设置页账号卡片与后台用户列表中。
 - 修改登录邮箱（全站唯一，也会用于邮箱验证码登录）。
 - 修改登录密码；GitHub 自动创建的账号首次设置密码不需要输入当前密码。
 - 绑定或解除 GitHub。未设置密码的 GitHub 账号不能解除绑定，避免失去登录方式。
@@ -195,13 +204,15 @@ server {
   - **GitHub OAuth App**：到 GitHub → Settings → Developer settings → OAuth Apps 新建应用，把设置页显示的 `Authorization callback URL` 原样填入 GitHub。再填写 Client ID 与 Client Secret（Secret 同样不回显，留空保持不变）。需要 PHP 启用 `curl` 扩展。
   - 若使用兼容链接（`pretty_urls = false`），回调地址会带 `index.php?r=...` 查询参数，请在 GitHub 应用中完整复制设置页显示的地址。
 - **版本更新**：
-  - 进入设置页时自动检查 [GitHub Releases](https://github.com/yuriels/pixora/releases) 的最新正式版本，结果缓存 6 小时（失败结果缓存 15 分钟），也可以点击“检查更新”立即刷新；发现新版本后侧栏底部也会出现提示。
-  - 检测通过 GitHub API（`repos/yuriels/pixora/releases/latest`）完成，优先选择 Release 中的 `pixora-<版本>.zip` 附件，没有 ZIP 附件时回退到 GitHub 自动生成的源码 zipball。
-  - 一键更新流程：下载到 `data/tmp/` → 校验压缩包安全与版本号（必须与 Release 标签一致且高于当前版本）→ 自动创建“更新前自动备份” → 只覆盖 `app/`、`dev/`、`public/`（排除 `public/uploads/`）以及 `README.md`、`.gitignore` → 清理更新缓存与 OPcache。
+  - 进入设置页时自动检查新版本，结果缓存 6 小时（全部更新源失败时缓存 15 分钟），也可以点击“检查更新”立即刷新；发现新版本后侧栏底部也会出现提示。
+  - 默认同时检测 [GitHub Releases](https://github.com/yuriels/pixora/releases) 与国内镜像 [cc.origir.com](https://cc.origir.com) 两个更新源：任一源无法访问时另一个源仍可正常检测；两边都可用时取版本号较高者，版本相同则优先选用国内镜像（镜像同步自 GitHub Releases，并提供更新包下载与 SHA-256 校验信息）。页面会展示每个源的状态（已选用 / 可用 / 失败原因）。
+  - 检测通过 GitHub API 兼容接口（`repos/yuriels/pixora/releases/latest`）完成，优先选择 Release 中的 `pixora-<版本>.zip` 附件，没有 ZIP 附件时回退到源提供的源码 zipball；国内镜像地址默认是 `https://cc.origir.com`，也可以填写完整的 `.../repos/{owner}/{repo}/releases/latest` 地址。
+  - 更新源设置：可在“版本更新 → 更新源设置”开关国内镜像、修改镜像地址。生产环境镜像地址必须使用 HTTPS（仅 `127.0.0.1` / `localhost` 调试可使用 HTTP），保存后会校验地址格式并立即清空更新缓存，下次检测按新配置执行。
+  - 一键更新流程：下载到 `data/tmp/` → 校验压缩包大小、PK 头、安全与版本号（必须与 Release 标签一致且高于当前版本），若发布信息带 SHA-256（GitHub `digest` 或镜像 `digest` / `sha256` 字段）则同时校验下载文件的 SHA-256，不一致立即中止 → 自动创建“更新前自动备份” → 只覆盖 `app/`、`dev/`、`public/`（排除 `public/uploads/`）以及 `README.md`、`.gitignore` → 清理更新缓存与 OPcache。
   - 更新只替换程序文件，**不会修改** `config/config.php`、`config/install.lock`、`data/` 与 `public/uploads/` 中的任何内容；覆盖过程中若出现写入失败，会立即从更新前备份自动回滚。
-  - 下载地址只允许 `api.github.com`、`github.com`、`codeload.github.com`、`objects.githubusercontent.com` 等 GitHub 域名（每一跳重定向都会重新校验），生产环境强制 HTTPS。
+  - 下载地址只允许 `api.github.com`、`github.com`、`codeload.github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`、`cc.origir.com` 以及当前配置的国内镜像域名（每一跳重定向都会重新校验），生产环境强制 HTTPS。
   - 使用前提：PHP 已启用 `zip` 扩展，且 `app/`、`dev/`、`public/`、`data/` 对 PHP 运行用户可写；未启用 `curl` 时需允许 `allow_url_fopen`。环境不满足时页面会列出具体原因并禁用更新按钮。
-  - GitHub API 未登录请求有速率限制（约每小时 60 次/IP），正常使用缓存不会触发；手动频繁点击“检查更新”可能收到暂时受限提示，稍后再试即可。
+  - GitHub API 未登录请求有速率限制（约每小时 60 次/IP），正常使用缓存不会触发；手动频繁点击“检查更新”可能收到暂时受限提示，可等待或依赖国内镜像源，稍后再试即可。
 - **备份与恢复**：
   - “立即备份”会在 `data/backups/` 下生成 `pixora-backup-YYYYMMDD-HHMMSS-manual.zip`，内容包含程序代码、`config/config.php`、`config/install.lock`、一致性数据库快照（`VACUUM INTO`）和 `public/uploads/` 全部图片。
   - 备份列表显示类型、时间、大小、版本、图片数与用户数，支持下载到本地、删除，以及从备份恢复。
@@ -213,9 +224,9 @@ server {
 
 ### 用户管理（`/app/users`）
 
-- 显示所有账号的用户名、邮箱、来源（管理员/账号密码/GitHub）、状态、图片数、占用、注册和最近登录时间。
+- 显示所有账号的用户名与头像、邮箱、来源（管理员/账号密码/GitHub）、状态、图片数、占用、注册和最近登录时间。
 - 可以停用/恢复普通用户：停用后无法登录，已登录会话立即失效，但已有图片直链仍然有效。
-- 可以删除普通用户：会同时永久删除该用户的全部图片、缩略图与索引，操作不可恢复；管理员账号与当前登录账号受保护，不能在这里停用或删除。
+- 可以删除普通用户：会同时永久删除该用户的全部图片、缩略图、头像文件与索引，操作不可恢复；管理员账号与当前登录账号受保护，不能在这里停用或删除。
 
 ## API
 
@@ -315,18 +326,18 @@ rm -rf data/backups data/tmp data/update-check.json public/uploads/i/*
 
 ### 发布新版本（维护者）
 
-后台更新读取 `https://api.github.com/repos/yuriels/pixora/releases/latest`，只取最新正式 Release：
+后台更新默认读取 GitHub `https://api.github.com/repos/yuriels/pixora/releases/latest`，并在启用国内镜像时同时读取镜像的 `repos/yuriels/pixora/releases/latest`（cc-origir 与 GitHub Releases 同步）。只取最新正式 Release：
 
 1. 更新 `app/bootstrap.php` 中的 `PIXORA_VERSION`（例如 `1.3.0`），提交并打标签 `v1.3.0`，推送标签。
 2. 在 GitHub 创建 Release（tag 与版本号一致，不要勾选 Pre-release）。
-3. 推荐运行 `php dev/package.php` 生成 `pixora-<版本>.zip` 并作为 Release 附件上传（压缩包内顶层目录为 `pixora/`，不含 `config/config.php`、`data/*.sqlite*`、备份与用户上传图片）。
-4. 如果 Release 没有上传 ZIP 附件，Pixora 会自动回退下载 GitHub 的源码 zipball；更新包内的 `app/bootstrap.php` 版本号必须与 Release 标签一致，否则会拒绝更新。
+3. 推荐运行 `php dev/package.php` 生成 `pixora-<版本>.zip` 并作为 Release 附件上传（压缩包内顶层目录为 `pixora/`，不含 `config/config.php`、`data/*.sqlite*`、备份与用户上传图片）。在 Release 说明或附件元数据中提供 SHA-256 时，Pixora 下载后会自动校验；cc-origir 会同步附件并返回 `digest` / `sha256`。
+4. 如果 Release 没有上传 ZIP 附件，Pixora 会自动回退到源提供的源码 zipball；更新包内的 `app/bootstrap.php` 版本号必须与 Release 标签一致，否则会拒绝更新。
 
 ### 更新检查与下载的网络要求
 
-- 检查版本需要访问 `api.github.com`，下载更新包需要访问 `github.com`、`codeload.github.com`、`objects.githubusercontent.com` / `release-assets.githubusercontent.com`。
-- 服务器无法访问 GitHub 时，“检查更新”会显示失败原因并缓存 15 分钟，不影响图片上传、图库和其他功能。
-- 生产环境更新源强制 HTTPS；非 GitHub 域名（包括重定向目标）一律拒绝。
+- 检查版本需要访问 `api.github.com`，下载更新包需要访问 `github.com`、`codeload.github.com`、`objects.githubusercontent.com` / `release-assets.githubusercontent.com`；启用国内镜像时还需要能访问镜像地址（默认 `cc.origir.com`）。
+- 服务器无法访问 GitHub 时，只要国内镜像可用，仍可正常检测并下载更新；全部更新源都失败时才显示失败原因并缓存 15 分钟，不影响图片上传、图库和其他功能。
+- 生产环境更新源强制 HTTPS；只允许 GitHub 域名与当前配置的国内镜像域名（包括重定向目标），其他域名一律拒绝。
 
 ## 本地开发
 
@@ -356,10 +367,11 @@ pixora/
 │  ├─ Controllers/         # 安装、认证、OAuth、用户、上传、图库、设置、维护（更新/备份）
 │  ├─ views/               # 服务端渲染模板
 │  ├─ ImageProcessor.php   # 校验、方向校正、重编码、缩略图
+│  ├─ AvatarService.php    # 头像校验、居中裁剪、256×256 输出与旧文件清理
 │  ├─ ImageService.php     # 图片业务与链接生成
 │  ├─ Mailer.php           # 零依赖 SMTP 客户端
 │  ├─ GitHub.php           # GitHub OAuth 客户端
-│  ├─ UpdateService.php    # GitHub Releases 版本检测、下载校验与自动更新
+│  ├─ UpdateService.php    # GitHub Releases / 国内镜像双源检测、SHA-256 校验与自动更新
 │  ├─ BackupService.php    # 完整备份、下载、恢复与更新前自动备份
 │  ├─ Filesystem.php       # 目录复制/清理/可写检查
 │  ├─ ZipUtil.php          # 安全的 ZIP 解压（防目录穿越与符号链接）
@@ -425,7 +437,10 @@ sqlite3 data/pixora.sqlite "UPDATE settings SET value='1' WHERE key='allow_passw
 然后重新访问登录页。
 
 **检查更新提示失败或 GitHub API 受限？**  
-服务器需要能访问 `api.github.com`（国内服务器可能超时或被拦截，可配置服务器代理或防火墙放行）。GitHub 未登录 API 每小时约 60 次/IP，Pixora 会把结果缓存 6 小时；频繁手动点击“检查更新”可能触发“请求次数暂时受限”，等待一段时间再试即可。检查失败不会影响上传、图库等正常功能。
+默认会同时检测 GitHub 与国内镜像 `https://cc.origir.com`，任一方可访问即可正常检测；如果两个源都失败，请检查服务器网络、DNS 与防火墙是否放行 `api.github.com` 和镜像域名，或在“设置 → 版本更新 → 更新源设置”确认国内镜像已启用且地址正确。GitHub 未登录 API 每小时约 60 次/IP，Pixora 会把结果缓存 6 小时；频繁手动点击“检查更新”可能触发“请求次数暂时受限”，可等待或依赖国内镜像源。检查失败不会影响上传、图库等正常功能。
+
+**头像上传失败或提示不支持？**  
+头像需要 PHP 启用 `gd`（含 JPEG / PNG / GIF 支持，WebP 支持可选）与 `fileinfo` 扩展，并确保 `public/uploads/` 对 PHP 运行用户可写（头像保存在 `public/uploads/avatars/`）。支持 JPG / PNG / WebP / GIF，单张不超过 5 MB 且不能超过 PHP 的 `upload_max_filesize` / `post_max_size`；上传时会校验真实图片类型并重新编码，伪装成图片的文件会被拒绝。
 
 **一键更新按钮是灰色的 / 更新提示目录不可写？**  
 自动更新和备份需要 PHP 启用 `zip` 扩展；更新还会覆盖 `app/`、`dev/`、`public/` 与根目录的 `README.md`、`.gitignore`，这些文件需要对 PHP 运行用户可写。宝塔环境可执行（按实际目录调整）：
@@ -451,7 +466,7 @@ chown -R www:www /www/wwwroot/imgurl/app /www/wwwroot/imgurl/dev /www/wwwroot/im
 - 注册时不发送邮箱验证邮件（邮箱验证码用于已存在账号登录）；暂不支持自助找回密码。
 - 暂不支持按用户设置存储配额或单用户上传大小（使用全局上传规则）；图片默认按账号隔离，不提供公开相册或分享页。
 - 仅本地存储；暂不支持对象存储、CDN 自动刷新、相册、标签、图片过期、分享密码和水印。
-- 自动更新只支持本仓库 GitHub Releases 的正式版本，不支持预发布通道、回滚到任意历史版本（可用备份恢复），也不提供后台定时自动安装；检测是进入后台设置页时自动进行的。
+- 自动更新只支持本仓库 GitHub Releases / 国内镜像同步的正式版本，不支持预发布通道、回滚到任意历史版本（可用备份恢复），也不提供后台定时自动安装；检测是进入后台设置页时自动进行的。
 - 备份为整站完整 ZIP，不做增量备份或远程云存储上传；请定期下载到服务器之外保存。
 - 不生成多尺寸响应式图片；每张图片生成一个缩略图，原图保持原格式。
 - 图片数量很大（数万张以上）或多人同时写入时，建议后续迁移到 MySQL 版本。

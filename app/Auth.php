@@ -19,7 +19,7 @@ final class Auth
             $user = null;
             if ($id > 0) {
                 $user = Database::fetch(
-                    'SELECT id, username, email, role, status, password_set, github_id, github_login, last_login_at, created_at FROM users WHERE id = ?',
+                    'SELECT id, username, email, role, status, password_set, github_id, github_login, avatar, last_login_at, created_at FROM users WHERE id = ?',
                     [$id]
                 );
                 if ($user && ($user['status'] ?? 'active') !== 'active') {

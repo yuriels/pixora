@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace Pixora\Controllers;
 
 use Pixora\Auth;
+use Pixora\AvatarService;
 use Pixora\Csrf;
 use Pixora\Database;
 use Pixora\GitHub;
 use Pixora\ImageService;
 use Pixora\Mailer;
+use Pixora\UploadException;
 
 final class UserController
 {
@@ -83,12 +85,13 @@ final class UserController
         $isAdmin = ($user['role'] ?? '') === Auth::ROLE_ADMIN;
         render('user/account', $this->layoutData('account', '账户', [
             'pageHeadingTitle' => '账户',
-            'pageHeadingSubtitle' => '管理登录邮箱、密码与第三方账号绑定。',
+            'pageHeadingSubtitle' => '管理头像、登录邮箱、密码与第三方账号绑定。',
             'stats' => $stats,
             'githubEnabled' => GitHub::enabled(),
             'githubLoginEnabled' => setting_on('allow_github_login'),
             'bindUrl' => route_url('/auth/github', ['bind' => 1]),
             'minPasswordLength' => $isAdmin ? 10 : 8,
+            'avatarMaxMb' => AvatarService::maxMb(),
             'pageScript' => null,
         ]), 'layouts/user');
     }
@@ -106,6 +109,52 @@ final class UserController
         $isAdmin = ($user['role'] ?? '') === Auth::ROLE_ADMIN;
 
         switch ($action) {
+            case 'avatar':
+                if ($_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+                    flash('error', '头像图片超过服务器允许的上传大小（post_max_size = ' . ini_get('post_max_size') . '），请换一张更小的图片。');
+                    redirect(route_url('/u/account') . '#account-avatar');
+                }
+                $file = $_FILES['avatar'] ?? null;
+                if (!is_array($file)) {
+                    flash('error', '请选择一张头像图片。');
+                    redirect(route_url('/u/account') . '#account-avatar');
+                }
+                try {
+                    $newAvatar = AvatarService::upload($file, $userId);
+                } catch (UploadException $e) {
+                    flash('error', $e->getMessage());
+                    redirect(route_url('/u/account') . '#account-avatar');
+                } catch (\Throwable $e) {
+                    app_log('avatar upload failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+                    flash('error', '头像上传失败，请稍后重试。');
+                    redirect(route_url('/u/account') . '#account-avatar');
+                }
+                $oldAvatar = (string) (Database::value('SELECT avatar FROM users WHERE id = ?', [$userId]) ?? '');
+                try {
+                    Database::run('UPDATE users SET avatar = ? WHERE id = ?', [$newAvatar, $userId]);
+                } catch (\Throwable $e) {
+                    AvatarService::delete($newAvatar);
+                    app_log('avatar save failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
+                    flash('error', '头像保存失败，请稍后重试。');
+                    redirect(route_url('/u/account') . '#account-avatar');
+                }
+                if ($oldAvatar !== '' && $oldAvatar !== $newAvatar) {
+                    AvatarService::delete($oldAvatar);
+                }
+                flash('success', '头像已更新。');
+                redirect(route_url('/u/account') . '#account-avatar');
+
+            case 'remove_avatar':
+                $oldAvatar = (string) (Database::value('SELECT avatar FROM users WHERE id = ?', [$userId]) ?? '');
+                if ($oldAvatar === '') {
+                    flash('info', '当前还没有设置头像。');
+                    redirect(route_url('/u/account') . '#account-avatar');
+                }
+                Database::run('UPDATE users SET avatar = NULL WHERE id = ?', [$userId]);
+                AvatarService::delete($oldAvatar);
+                flash('success', '头像已移除，已恢复为用户名首字母头像。');
+                redirect(route_url('/u/account') . '#account-avatar');
+
             case 'email':
                 $email = strtolower(trim((string) ($_POST['email'] ?? '')));
                 if (!Mailer::isEmail($email) || strlen($email) > 190) {

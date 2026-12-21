@@ -1,6 +1,7 @@
 <?php
-$initial = mb_strtoupper(mb_substr((string) ($user['username'] ?? 'U'), 0, 1, 'UTF-8'), 'UTF-8');
 $isAdmin = ($user['role'] ?? \Pixora\Auth::ROLE_USER) === \Pixora\Auth::ROLE_ADMIN;
+$hasAvatar = avatar_url($user) !== '';
+$avatarMaxMb = (int) ($avatarMaxMb ?? 5);
 $githubLinked = !empty($user['github_id']);
 $passwordSet = (int) ($user['password_set'] ?? 1) === 1;
 $methods = [];
@@ -21,7 +22,7 @@ if ($methods === []) {
     <div class="account-main">
         <section class="panel account-identity">
             <div class="account-identity-head">
-                <span class="avatar account-avatar" aria-hidden="true"><?= e($initial) ?></span>
+                <?= avatar_html($user, 'account-avatar') ?>
                 <div>
                     <h2><?= e($user['username'] ?? '') ?> <span class="role-badge<?= $isAdmin ? ' role-admin' : '' ?>"><?= $isAdmin ? '管理员' : '普通用户' ?></span></h2>
                     <p>加入于 <?= e(format_datetime($user['created_at'] ?? null)) ?> · 最近登录 <?= !empty($user['last_login_at']) ? e(format_datetime($user['last_login_at'])) : '—' ?></p>
@@ -32,6 +33,40 @@ if ($methods === []) {
                 <div><dt>已用空间</dt><dd><?= e(format_bytes((int) ($stats['bytes'] ?? 0))) ?></dd></div>
                 <div><dt>可用方式</dt><dd><?= e(implode(' / ', array_unique($methods))) ?></dd></div>
             </dl>
+        </section>
+
+        <section class="panel" id="account-avatar">
+            <header class="panel-head">
+                <span class="panel-icon"><?= icon('user') ?></span>
+                <div>
+                    <h2>个人头像</h2>
+                    <p>上传一张图片作为账号头像，会显示在个人空间、管理台侧栏和用户列表中。</p>
+                </div>
+            </header>
+            <div class="avatar-editor">
+                <div class="avatar-preview" data-avatar-preview aria-label="当前头像预览"><?= avatar_html($user, 'avatar-xl') ?></div>
+                <div class="avatar-editor-main">
+                    <form method="post" action="<?= e(route_url('/u/account')) ?>" enctype="multipart/form-data" class="form-stack avatar-form">
+                        <?= \Pixora\Csrf::field() ?>
+                        <input type="hidden" name="action" value="avatar">
+                        <label class="field">
+                            <span class="field-label">选择图片 <em>JPG / PNG / WebP / GIF，最大 <?= e((string) $avatarMaxMb) ?> MB</em></span>
+                            <input class="avatar-file-input" type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" required data-avatar-input data-avatar-max-mb="<?= e((string) $avatarMaxMb) ?>">
+                            <span class="field-help">上传后会自动居中裁剪为正方形并压缩为 256×256 像素；保存成功后会替换当前头像，原头像文件将被清理。</span>
+                        </label>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary"><?= icon('upload') ?>保存头像</button>
+                        </div>
+                    </form>
+                    <?php if ($hasAvatar): ?>
+                        <form method="post" action="<?= e(route_url('/u/account')) ?>" class="avatar-remove-form">
+                            <?= \Pixora\Csrf::field() ?>
+                            <input type="hidden" name="action" value="remove_avatar">
+                            <button type="submit" class="btn btn-quiet btn-sm btn-danger-text" data-confirm-submit="移除后头像将恢复为用户名首字母，确定移除吗？">移除当前头像</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </div>
         </section>
 
         <section class="panel" id="account-email">

@@ -299,6 +299,11 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
         $release = is_array($update['release'] ?? null) ? $update['release'] : null;
         $hasUpdate = !empty($update['has_update']) && $release !== null;
         $updateReady = !empty($updateRequirements['ready']);
+        $updateSources = is_array($update['sources'] ?? null) ? $update['sources'] : [];
+        $updateMirrorEnabled = !empty($values['update_use_mirror']);
+        $updateMirrorUrl = (string) ($values['update_mirror_url'] ?? \Pixora\UpdateService::DEFAULT_MIRROR_URL);
+        $releaseSourceLabel = $release !== null ? (string) ($release['source_label'] ?? '') : '';
+        $releaseSha = $release !== null ? (string) ($release['sha256'] ?? '') : '';
         $updateMissing = [];
         if (empty($updateRequirements['zip'])) {
             $updateMissing[] = 'PHP ZipArchive 扩展未启用';
@@ -309,7 +314,8 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
         if (!empty($updateRequirements['non_writable'])) {
             $updateMissing[] = '以下目录不可写：' . implode('、', (array) $updateRequirements['non_writable']);
         }
-        $confirmUpdate = '将先自动创建完整备份，再从 GitHub Release 下载并覆盖程序文件到 v'
+        $confirmUpdate = '将先自动创建完整备份，再从 ' . ($releaseSourceLabel !== '' ? $releaseSourceLabel : '更新源')
+            . ' 下载并校验更新包，覆盖程序文件到 v'
             . ($hasUpdate ? (string) $release['version'] : '最新版')
             . '。更新期间请勿关闭页面，确定继续吗？';
         ?>
@@ -318,7 +324,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <span class="panel-icon"><?= icon('refresh') ?></span>
                 <div>
                     <h2>版本更新</h2>
-                    <p>自动从 GitHub Releases 检测 Pixora 新版本。更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
+                    <p>从 GitHub Releases 与国内镜像双源检测 Pixora 新版本：自动选择更高版本，版本相同时优先从国内镜像下载，并校验压缩包与 SHA-256。更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
                 </div>
             </header>
 
@@ -330,10 +336,10 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 </div>
                 <span class="update-hero-arrow" aria-hidden="true"><?= icon('arrow-right') ?></span>
                 <div class="update-version-col">
-                    <span class="update-label">GitHub 最新版本</span>
+                    <span class="update-label">最新可用版本</span>
                     <?php if ($updateOk && $release !== null): ?>
                         <strong class="update-version<?= $hasUpdate ? ' is-new' : '' ?>">v<?= e((string) $release['version']) ?></strong>
-                        <span class="update-checked">发布于 <?= e(format_datetime((string) ($release['published_at'] ?? ''))) ?></span>
+                        <span class="update-checked">发布于 <?= e(format_datetime((string) ($release['published_at'] ?? ''))) ?><?php if ($releaseSourceLabel !== ''): ?> · 取自 <?= e($releaseSourceLabel) ?><?php endif; ?></span>
                     <?php else: ?>
                         <strong class="update-version is-muted">—</strong>
                         <span class="update-checked">暂时无法获取</span>
@@ -341,13 +347,40 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 </div>
             </div>
 
+            <?php if ($updateSources !== []): ?>
+                <div class="update-sources" aria-label="更新源状态">
+                    <?php foreach ($updateSources as $source): ?>
+                        <div class="update-source<?= !empty($source['ok']) ? ' is-ok' : ' is-fail' ?><?= !empty($source['selected']) ? ' is-selected' : '' ?>">
+                            <span class="update-source-dot" aria-hidden="true"></span>
+                            <div class="update-source-copy">
+                                <strong><?= e((string) ($source['label'] ?? '')) ?><?php if (!empty($source['selected'])): ?> <span class="update-source-tag">已选用</span><?php endif; ?></strong>
+                                <span class="update-source-url"><?= e((string) ($source['url'] ?? '')) ?></span>
+                                <?php if (!empty($source['ok'])): ?>
+                                    <span class="update-source-result">当前 v<?= e((string) ($source['version'] ?? '')) ?></span>
+                                <?php else: ?>
+                                    <span class="update-source-result is-error"><?= e((string) ($source['error'] ?? '无法访问')) ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
             <?php if ($hasUpdate && $release !== null): ?>
                 <div class="update-status update-status-new">
                     <div class="update-status-head">
                         <span class="update-status-icon"><?= icon('arrow-up-right') ?></span>
                         <div>
                             <strong>发现新版本 v<?= e((string) $release['version']) ?></strong>
-                            <p><?= e((string) ($release['name'] ?? '')) ?> · 更新包：<?= e((string) ($release['asset_name'] ?? '')) ?></p>
+                            <p>
+                                <?= e((string) ($release['name'] ?? '')) ?> · 更新包：<?= e((string) ($release['asset_name'] ?? '')) ?>
+                                <?php if ($releaseSourceLabel !== ''): ?> · 下载来源：<?= e($releaseSourceLabel) ?><?php endif; ?>
+                            </p>
+                            <?php if ($releaseSha !== ''): ?>
+                                <p class="update-sha">SHA-256：<code><?= e(substr($releaseSha, 0, 16)) ?>…</code> <span>下载后自动校验</span></p>
+                            <?php else: ?>
+                                <p>该更新源未提供 SHA-256，将校验文件大小、版本号与压缩包结构。</p>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <?php $releaseBody = trim((string) ($release['body'] ?? '')); ?>
@@ -390,9 +423,41 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
             </div>
 
             <div class="update-foot">
-                <span><?= icon('shield') ?> 更新前会自动创建完整备份；下载后会校验版本号与压缩包，覆盖失败时自动回滚。</span>
-                <span>检测来源：GitHub Releases · 自动缓存 6 小时</span>
+                <span><?= icon('shield') ?> 更新前会自动创建完整备份；下载后校验文件大小、版本号与 SHA-256（提供时），覆盖失败时自动回滚。</span>
+                <span>检测来源：GitHub Releases<?= $updateMirrorEnabled ? ' + 国内镜像' : '（国内镜像未启用）' ?> · 自动缓存 6 小时</span>
             </div>
+
+            <form method="post" action="<?= e($actionUrl) ?>" class="update-source-form">
+                <?= \Pixora\Csrf::field() ?>
+                <input type="hidden" name="action" value="update_source">
+                <div class="update-source-form-head">
+                    <strong><?= icon('globe') ?> 更新源设置</strong>
+                    <span>GitHub Releases 始终作为主源；国内镜像与 GitHub 同步，可在 GitHub 不可达时保证版本检测，并为国内服务器提供更快的更新包下载与 SHA-256 校验。</span>
+                </div>
+                <div class="toggle-list">
+                    <label class="switch-row">
+                        <span class="switch-copy">
+                            <strong>启用国内镜像源</strong>
+                            <span>同时检测 GitHub 与国内镜像，取版本号更高者；版本相同时优先从国内镜像下载。</span>
+                        </span>
+                        <span class="switch">
+                            <input type="checkbox" name="update_use_mirror" value="1"<?= $checked((bool) $updateMirrorEnabled) ?>>
+                            <span class="switch-ui" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                </div>
+                <div class="update-source-fields">
+                    <label class="field field-grow">
+                        <span class="field-label">国内镜像地址 <em>默认 https://cc.origir.com</em></span>
+                        <span class="input-wrap">
+                            <?= icon('globe') ?>
+                            <input type="url" name="update_mirror_url" value="<?= e($updateMirrorUrl) ?>" placeholder="https://cc.origir.com" spellcheck="false">
+                        </span>
+                        <span class="field-help">填写 cc-origir 站点根地址（如 <code>https://cc.origir.com</code>），或直接填写完整的 <code>…/repos/{owner}/{repo}/releases/latest</code> 地址。必须使用 HTTPS。</span>
+                    </label>
+                    <button type="submit" class="btn btn-ghost"><?= icon('check') ?>保存更新源</button>
+                </div>
+            </form>
         </section>
 
         <section class="panel" id="backup">
@@ -488,7 +553,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
             </header>
             <div class="account-bridge">
                 <div class="account-bridge-info">
-                    <span class="avatar" aria-hidden="true"><?= e($initial) ?></span>
+                    <?= avatar_html($admin) ?>
                     <div>
                         <strong><?= e($admin['username'] ?? '') ?></strong>
                         <span>
@@ -612,7 +677,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <span class="panel-icon"><?= icon('user') ?></span>
                 <div>
                     <h2>账号中心</h2>
-                    <p>修改登录邮箱、密码或绑定 GitHub。</p>
+                    <p>修改头像、登录邮箱、密码或绑定 GitHub。</p>
                 </div>
             </header>
             <dl class="fact-list">

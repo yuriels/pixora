@@ -65,7 +65,7 @@ $navItems = [
                 <span class="theme-icon-moon"><?= icon('moon') ?></span>
             </button>
             <a class="user-chip" href="<?= e(route_url('/u/account')) ?>" title="账号中心">
-                <span class="avatar" aria-hidden="true"><?= e($initial) ?></span>
+                <?= avatar_html($user) ?>
                 <span class="user-chip-name"><?= e($user['username'] ?? '') ?></span>
             </a>
             <form method="post" action="<?= e(route_url('/logout')) ?>" class="logout-form">

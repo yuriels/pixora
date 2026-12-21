@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Pixora\Controllers;
 
 use Pixora\Auth;
+use Pixora\AvatarService;
 use Pixora\Csrf;
 use Pixora\Database;
 use Pixora\ImageService;
@@ -14,7 +15,7 @@ final class AdminUserController
     {
         $this->requireAdmin();
         $users = Database::fetchAll(
-            "SELECT u.id, u.username, u.email, u.role, u.status, u.password_set, u.github_login, u.created_at, u.last_login_at,
+            "SELECT u.id, u.username, u.email, u.role, u.status, u.password_set, u.github_login, u.avatar, u.created_at, u.last_login_at,
                     COUNT(i.id) AS image_count, COALESCE(SUM(i.size + i.thumb_size), 0) AS storage_bytes
              FROM users u LEFT JOIN images i ON i.user_id = u.id
              GROUP BY u.id
@@ -82,7 +83,7 @@ final class AdminUserController
         $action = (string) ($_POST['action'] ?? '');
         $targetId = (int) ($_POST['user_id'] ?? 0);
         $target = $targetId > 0
-            ? Database::fetch('SELECT id, username, email, role, status FROM users WHERE id = ?', [$targetId])
+            ? Database::fetch('SELECT id, username, email, role, status, avatar FROM users WHERE id = ?', [$targetId])
             : null;
         if ($target === null) {
             flash('error', '用户不存在或已被删除。');
@@ -107,7 +108,11 @@ final class AdminUserController
             }
         } elseif ($action === 'delete') {
             $count = ImageService::deleteAllForUser($targetId);
+            $avatar = $target['avatar'] ?? null;
             Database::run('DELETE FROM users WHERE id = ?', [$targetId]);
+            if (is_string($avatar) && $avatar !== '') {
+                AvatarService::delete($avatar);
+            }
             if (!empty($target['email'])) {
                 Database::run('DELETE FROM email_codes WHERE email = ?', [$target['email']]);
             }

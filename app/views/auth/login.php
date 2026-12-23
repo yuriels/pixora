@@ -21,7 +21,7 @@ $showSwitch = !empty($registerEnabled);
         <div class="entry-card">
             <p class="entry-kicker entry-kicker-sm"><i></i> 欢迎回来</p>
             <h2 class="entry-title">登录你的 <?= e($siteName) ?> 账号</h2>
-            <p class="entry-lead-sm"><?= $hasCredentialForm ? '使用已注册的账号继续，或选择更方便的登录方式。' : '使用已绑定的 GitHub 账号继续。' ?></p>
+            <p class="entry-lead-sm"><?= $hasCredentialForm ? '使用已注册的账号登录，或选择其他登录方式。' : '使用已绑定的 GitHub 账号继续。' ?></p>
 
             <div class="flash-stack entry-flashes" aria-live="polite">
                 <?= partial('partials/flashes') ?>

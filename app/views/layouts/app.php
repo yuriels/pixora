@@ -1,6 +1,6 @@
 <?php
 $siteName = $siteName ?? 'Pixora';
-$stats = $stats ?? ['count' => 0, 'bytes' => 0, 'disk_free' => null];
+$stats = $stats ?? ['count' => 0, 'bytes' => 0, 'disk_free' => null, 'storage_label' => '本地'];
 $user = $user ?? ['username' => 'admin'];
 $activeNav = $activeNav ?? '';
 $topbarAction = $topbarAction ?? null;
@@ -73,7 +73,7 @@ $navItems = [
             <div class="storage-card">
                 <div class="storage-head">
                     <span><?= icon('hard-drive') ?> 存储</span>
-                    <span class="storage-live"><i></i> 本地</span>
+                    <span class="storage-live"><i></i> <span data-storage-label><?= e((string) ($stats['storage_label'] ?? '本地')) ?></span></span>
                 </div>
                 <p class="storage-number"><?= e(number_format($stats['count'])) ?> <small>张图片</small></p>
                 <p class="storage-meta">已用 <?= e(format_bytes($stats['bytes'])) ?><?php if (($stats['disk_free'] ?? null) !== null): ?>，磁盘剩余 <?= e(format_bytes($stats['disk_free'])) ?><?php endif; ?></p>

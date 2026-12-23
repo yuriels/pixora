@@ -224,9 +224,9 @@ final class ImageProcessor
         };
     }
 
-    public static function deleteStored(?string $storageRel, ?string $thumbRel = null): void
+    public static function deleteStored(?string $storageRel, ?string $thumbRel = null, ?string $root = null): void
     {
-        $root = rtrim(PUBLIC_PATH . '/uploads', '/\\');
+        $root = rtrim($root ?? (PUBLIC_PATH . '/uploads'), '/\\');
         $paths = array_unique(array_filter([$storageRel, $thumbRel]));
         foreach ($paths as $rel) {
             $rel = ltrim((string) $rel, '/');

@@ -301,7 +301,7 @@ final class AuthController
     {
         Csrf::requireValid(false);
         Auth::logout();
-        flash('success', '已安全退出登录。');
+        flash('success', '已退出登录。');
         redirect(route_url('/login'));
     }
 

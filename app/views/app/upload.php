@@ -27,8 +27,8 @@ $libraryLabel = $libraryLinkLabel ?? '打开图库';
 
         <div class="dropzone-inner">
             <span class="dropzone-icon"><?= icon('upload') ?></span>
-            <h2 class="dropzone-title">把图片丢到光桌上。</h2>
-            <p class="dropzone-lead">拖拽文件到这里，点击选择，或者直接按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴截图。上传完成后立刻得到直链。</p>
+            <h2 class="dropzone-title">上传图片</h2>
+            <p class="dropzone-lead">将图片拖到这里、点击选择，或按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴截图。上传完成后会生成图片链接。</p>
             <div class="dropzone-actions">
                 <button type="button" class="btn btn-primary btn-lg" data-pick-files><?= icon('plus') ?>选择图片</button>
                 <span class="dropzone-limit">单张最大 <?= e($maxUploadMb) ?> MB</span>
@@ -59,7 +59,7 @@ $libraryLabel = $libraryLinkLabel ?? '打开图库';
         <div class="section-head">
             <div>
                 <h2 class="section-title">最近上传</h2>
-                <p class="section-sub">刚放进来的图片会出现在这里。</p>
+                <p class="section-sub">最近上传的图片会显示在这里。</p>
             </div>
             <a class="text-link" href="<?= e($libraryHref) ?>"><?= e($libraryLabel) ?> <?= icon('arrow-right') ?></a>
         </div>
@@ -82,7 +82,7 @@ $libraryLabel = $libraryLinkLabel ?? '打开图库';
         <?php else: ?>
             <div class="empty-inline">
                 <span class="empty-glyph"><?= icon('image') ?></span>
-                <p>还没有上传记录。第一张图片会出现在这里。</p>
+                <p>还没有上传记录。</p>
             </div>
         <?php endif; ?>
     </section>

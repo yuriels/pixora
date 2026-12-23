@@ -25,8 +25,8 @@
         }
         if (desc) {
             desc.textContent = pretty
-                ? '服务器支持 URL 重写，页面地址会像 example.com/app 一样干净。图片直链不受影响。'
-                : '没有检测到 URL 重写，页面地址会带有 index.php?r=…。所有功能都能正常使用，稍后也可以修改服务器配置再切换。' + (note ? ' ' + note : '');
+                ? '服务器支持 URL 重写，页面地址会使用 example.com/app 形式。图片直链不受影响。'
+                : '未检测到 URL 重写，页面地址会带有 index.php?r=…。页面与接口仍可正常使用，稍后可以修改服务器配置再切换。' + (note ? ' ' + note : '');
         }
     }
 

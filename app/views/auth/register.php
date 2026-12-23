@@ -38,7 +38,7 @@ $old = $old ?? ['username' => '', 'email' => ''];
                     <?= icon('arrow-right') ?>
                 </a>
             <?php else: ?>
-                <p class="entry-kicker entry-kicker-sm"><i></i> 加入本站</p>
+                <p class="entry-kicker entry-kicker-sm"><i></i> 注册账号</p>
                 <h2 class="entry-title">创建一个账号</h2>
                 <p class="entry-lead-sm">注册后可以查看和管理自己的图片；上传权限由管理员在后台控制。</p>
 

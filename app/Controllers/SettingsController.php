@@ -13,6 +13,7 @@ use Pixora\ImageService;
 use Pixora\Mailer;
 use Pixora\Requirements;
 use Pixora\Settings;
+use Pixora\StorageService;
 use Pixora\UpdateService;
 
 final class SettingsController
@@ -48,7 +49,8 @@ final class SettingsController
             ['label' => 'PHP 版本', 'value' => PHP_VERSION],
             ['label' => 'SQLite 版本', 'value' => (string) Database::value('SELECT sqlite_version()')],
             ['label' => 'GD 图像库', 'value' => (string) ($gd['GD Version'] ?? '未知')],
-            ['label' => 'cURL 扩展', 'value' => function_exists('curl_init') ? '已启用' : '未启用（GitHub 登录需要）'],
+            ['label' => 'cURL 扩展', 'value' => function_exists('curl_init') ? '已启用' : '未启用（GitHub 登录与云存储需要）'],
+            ['label' => '图片存储', 'value' => StorageService::activeLabel() . (StorageService::isCloud() ? ' · 新上传写入云端' : ' · 新上传写入本地')],
             ['label' => 'PHP 上传限制', 'value' => ini_get('upload_max_filesize') . ' / post ' . ini_get('post_max_size')],
             ['label' => '站点地址', 'value' => base_url()],
             ['label' => '链接形式', 'value' => !empty(config('pretty_urls')) ? '简洁链接' : '兼容链接（index.php?r=…）'],
@@ -62,7 +64,7 @@ final class SettingsController
             'pageTitle' => '设置 · ' . $siteName,
             'activeNav' => 'settings',
             'topbarTitle' => '设置',
-            'topbarSubtitle' => '管理站点、上传规则、用户权限、登录方式、版本更新、备份与 API 令牌。',
+            'topbarSubtitle' => '管理站点、上传规则、云存储、用户权限、登录方式、版本更新、备份与 API 令牌。',
             'topbarAction' => null,
             'user' => $admin,
             'stats' => $stats,
@@ -95,6 +97,7 @@ final class SettingsController
             'githubEnabled' => GitHub::enabled(),
             'smtpConfigured' => Mailer::configured(),
             'hasCurl' => function_exists('curl_init'),
+            'storage' => StorageService::viewData(),
             'userCount' => $userCount,
             'activeUserCount' => $activeUserCount,
             'disabledUserCount' => $disabledUserCount,
@@ -141,6 +144,12 @@ final class SettingsController
                 break;
             case 'update_source':
                 $this->updateSourceSettings();
+                break;
+            case 'storage':
+                $this->updateStorage();
+                break;
+            case 'test_storage':
+                $this->testStorage();
                 break;
             case 'test_email':
                 $this->testEmail();
@@ -370,6 +379,31 @@ final class SettingsController
             ? '更新源设置已保存：GitHub Releases + 国内镜像（' . $url . '）。'
             : '更新源设置已保存：仅使用 GitHub Releases。');
         $this->redirectSettings('update');
+    }
+
+    private function updateStorage(): void
+    {
+        try {
+            $save = StorageService::prepareSettings($_POST);
+        } catch (\InvalidArgumentException $e) {
+            flash('error', $e->getMessage());
+            $this->redirectSettings('storage');
+        }
+        Settings::setMany($save);
+        flash('success', '云存储设置已保存：新上传的图片将使用“' . StorageService::activeLabel() . '”，已有图片继续使用原存储位置与链接。');
+        $this->redirectSettings('storage');
+    }
+
+    private function testStorage(): void
+    {
+        try {
+            $label = StorageService::testActive();
+            flash('success', '存储连接测试通过（' . $label . '）：已成功上传并删除测试对象。');
+        } catch (\Throwable $e) {
+            app_log('storage test failed', ['error' => $e->getMessage()]);
+            flash('error', '存储连接测试失败：' . mb_substr($e->getMessage(), 0, 240, 'UTF-8'));
+        }
+        $this->redirectSettings('storage');
     }
 
     private function testEmail(): void

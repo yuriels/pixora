@@ -31,6 +31,8 @@ final class ImageController
             'bytes' => $stats['bytes'],
             'bytes_label' => format_bytes($stats['bytes']),
             'today_count' => $stats['today_count'],
+            'storage_driver' => $stats['storage_driver'],
+            'storage_label' => $stats['storage_label'],
             'disk_free' => $stats['disk_free'],
             'disk_free_label' => $stats['disk_free'] !== null ? format_bytes($stats['disk_free']) : null,
         ]);

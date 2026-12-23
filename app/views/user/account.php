@@ -182,7 +182,7 @@ if ($methods === []) {
     <aside class="account-side">
         <section class="panel panel-compact account-tip">
             <span class="panel-icon"><?= icon('shield') ?></span>
-            <h2>账号安全提示</h2>
+            <h2>登录方式提示</h2>
             <p>使用 GitHub 自动创建的账号时，请先设置登录密码再解除 GitHub 绑定，避免失去所有登录方式。</p>
         </section>
         <section class="panel panel-compact account-links">

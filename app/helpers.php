@@ -117,12 +117,12 @@ function asset_url(string $path): string
     return app_base_path() . '/assets/' . ltrim($path, '/');
 }
 
-function image_url(?string $relativePath): string
+function image_url(?string $relativePath, ?string $storageDriver = 'local'): string
 {
     if ($relativePath === null || $relativePath === '') {
         return '';
     }
-    return base_url() . '/uploads/' . ltrim($relativePath, '/');
+    return \Pixora\StorageService::publicUrl($storageDriver ?? 'local', $relativePath);
 }
 
 function avatar_url(?array $user): string

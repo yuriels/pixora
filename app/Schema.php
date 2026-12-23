@@ -7,7 +7,7 @@ use PDO;
 
 final class Schema
 {
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     public static function migrate(PDO $pdo): void
     {
@@ -47,6 +47,7 @@ final class Schema
                 thumb_width INTEGER NOT NULL DEFAULT 0,
                 thumb_height INTEGER NOT NULL DEFAULT 0,
                 sha256 TEXT NOT NULL DEFAULT '',
+                storage_driver TEXT NOT NULL DEFAULT 'local',
                 is_animated INTEGER NOT NULL DEFAULT 0,
                 source TEXT NOT NULL DEFAULT 'web',
                 token_id INTEGER,
@@ -94,6 +95,7 @@ final class Schema
         self::ensureColumn($pdo, 'users', 'last_login_at', 'TEXT');
 
         self::ensureColumn($pdo, 'images', 'user_id', 'INTEGER');
+        self::ensureColumn($pdo, 'images', 'storage_driver', "TEXT NOT NULL DEFAULT 'local'");
         self::ensureColumn($pdo, 'api_tokens', 'user_id', 'INTEGER');
 
         $indexes = [

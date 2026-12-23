@@ -1,6 +1,6 @@
 <?php
 $pageTitle = $pageTitle ?? 'Pixora';
-$metaDescription = $metaDescription ?? '自己的图片，放在自己的服务器上。';
+$metaDescription = $metaDescription ?? 'Pixora 自托管图床与图片管理服务';
 ?>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

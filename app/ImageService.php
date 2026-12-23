@@ -34,6 +34,8 @@ final class ImageService
             throw new UploadException('没有收到上传文件。');
         }
 
+        $useCloud = StorageService::isCloud();
+        $stagingRoot = $useCloud ? DATA_PATH . '/tmp/staging' : PUBLIC_PATH . '/uploads';
         $meta = ImageProcessor::process(
             $tmp,
             (string) ($file['name'] ?? 'image'),
@@ -42,10 +44,17 @@ final class ImageService
                 'allowed_formats' => self::allowedFormats(),
                 'thumb_edge' => max(160, min(1600, (int) Settings::get('thumb_edge', 640))),
             ],
-            PUBLIC_PATH . '/uploads'
+            $stagingRoot
         );
 
-        $data = array_merge($meta, [
+        try {
+            $stored = StorageService::storeProcessed($meta, $stagingRoot);
+        } catch (Throwable $e) {
+            ImageProcessor::deleteStored($meta['storage_path'], $meta['thumb_path'], $stagingRoot);
+            throw $e;
+        }
+
+        $data = array_merge($meta, $stored, [
             'user_id' => $userId,
             'source' => $source,
             'token_id' => $tokenId,
@@ -55,8 +64,16 @@ final class ImageService
         try {
             $id = Database::insert('images', $data);
         } catch (Throwable $e) {
-            ImageProcessor::deleteStored($meta['storage_path'], $meta['thumb_path']);
+            if ($stored['storage_driver'] === 'local') {
+                ImageProcessor::deleteStored($meta['storage_path'], $meta['thumb_path'], $stagingRoot);
+            } else {
+                StorageService::deleteRow($stored);
+                ImageProcessor::deleteStored($meta['storage_path'], $meta['thumb_path'], $stagingRoot);
+            }
             throw $e;
+        }
+        if ($stored['storage_driver'] !== 'local') {
+            ImageProcessor::deleteStored($meta['storage_path'], $meta['thumb_path'], $stagingRoot);
         }
         $row = self::find($id);
         if ($row === null) {
@@ -83,7 +100,7 @@ final class ImageService
             return false;
         }
         Database::run('DELETE FROM images WHERE id = ?', [$id]);
-        ImageProcessor::deleteStored($row['storage_path'], $row['thumb_path']);
+        StorageService::deleteRow($row);
         return true;
     }
 
@@ -108,10 +125,11 @@ final class ImageService
                 'role' => (string) ($row['owner_role'] ?? Auth::ROLE_USER),
             ];
         }
+        $storageDriver = (string) ($row['storage_driver'] ?? 'local');
         return [
             'id' => (int) $row['id'],
-            'url' => image_url($row['storage_path']),
-            'thumb_url' => image_url($row['thumb_path'] ?: $row['storage_path']),
+            'url' => image_url($row['storage_path'], $storageDriver),
+            'thumb_url' => image_url($row['thumb_path'] ?: $row['storage_path'], $storageDriver),
             'original_name' => $row['original_name'],
             'mime' => $row['mime'],
             'ext' => $row['ext'],
@@ -130,8 +148,9 @@ final class ImageService
 
     public static function links(array $row): array
     {
-        $url = image_url($row['storage_path']);
-        $thumb = image_url($row['thumb_path'] ?: $row['storage_path']);
+        $storageDriver = (string) ($row['storage_driver'] ?? 'local');
+        $url = image_url($row['storage_path'], $storageDriver);
+        $thumb = image_url($row['thumb_path'] ?: $row['storage_path'], $storageDriver);
         $name = str_replace(['[', ']', "\r", "\n"], ['\[', '\]', '', ''], (string) $row['original_name']);
         return [
             'url' => $url,
@@ -238,13 +257,18 @@ final class ImageService
             );
             $last = Database::value('SELECT created_at FROM images ORDER BY id DESC LIMIT 1');
         }
-        $free = @disk_free_space(PUBLIC_PATH . '/uploads');
-        $total = @disk_total_space(PUBLIC_PATH . '/uploads');
+        $driverId = StorageService::activeDriverId();
+        $isCloud = $driverId !== 'local';
+        $free = $isCloud ? false : @disk_free_space(PUBLIC_PATH . '/uploads');
+        $total = $isCloud ? false : @disk_total_space(PUBLIC_PATH . '/uploads');
         return [
             'count' => (int) ($row['c'] ?? 0),
             'bytes' => (int) ($row['b'] ?? 0),
             'today_count' => (int) ($row['t'] ?? 0),
             'last_upload' => $last ? (string) $last : null,
+            'storage_driver' => $driverId,
+            'storage_label' => StorageService::activeLabel(),
+            'is_cloud' => $isCloud,
             'disk_free' => $free === false ? null : (int) $free,
             'disk_total' => $total === false ? null : (int) $total,
         ];

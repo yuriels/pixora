@@ -67,7 +67,7 @@ final class Requirements
                 'detail' => extension_loaded('fileinfo') ? '已启用' : '未启用',
                 'ok' => extension_loaded('fileinfo'),
                 'required' => true,
-                'hint' => '用于识别文件的真实类型，防止伪装成图片的脚本被上传。',
+                'hint' => '用于识别文件的真实类型，拒绝伪装成图片的文件。',
             ],
             [
                 'group' => '运行环境',
@@ -78,7 +78,7 @@ final class Requirements
                 'hint' => '用于正确处理中文文件名和字符长度。',
             ],
             [
-                'group' => '上传与安全',
+                'group' => '上传与传输',
                 'label' => 'PHP 允许上传的大小',
                 'detail' => 'upload_max_filesize = ' . ini_get('upload_max_filesize') . '，post_max_size = ' . ini_get('post_max_size'),
                 'ok' => $uploadLimitBytes >= 1024 * 1024,
@@ -86,7 +86,7 @@ final class Requirements
                 'hint' => '至少需要 1 MB。建议调大到 16M 以上（php.ini 或主机面板的 PHP 设置）。',
             ],
             [
-                'group' => '上传与安全',
+                'group' => '上传与传输',
                 'label' => 'WebP 输出（缩略图）',
                 'detail' => function_exists('imagewebp') ? '可用' : '不可用，缩略图将改用 JPEG',
                 'ok' => function_exists('imagewebp'),
@@ -94,20 +94,20 @@ final class Requirements
                 'hint' => '非必需。没有 WebP 支持时系统会自动用 JPEG 生成缩略图。',
             ],
             [
-                'group' => '上传与安全',
+                'group' => '上传与传输',
                 'label' => 'HTTPS',
                 'detail' => $https ? '当前连接已加密' : '当前为 HTTP 连接',
                 'ok' => $https,
                 'required' => false,
-                'hint' => '强烈建议为站点启用 HTTPS，登录密码、API 令牌和邮箱验证码才不会以明文传输。',
+                'hint' => '建议为站点启用 HTTPS；未启用时，登录凭据、API 令牌和邮箱验证码会以明文传输。',
             ],
             [
                 'group' => '扩展能力',
-                'label' => 'cURL 扩展（GitHub 登录）',
+                'label' => 'cURL 扩展（GitHub 登录与云存储）',
                 'detail' => function_exists('curl_init') ? '已启用' : '未启用',
                 'ok' => function_exists('curl_init'),
                 'required' => false,
-                'hint' => '非必需。如果要在后台开启 GitHub 登录，需要启用 PHP 的 curl 扩展。',
+                'hint' => '非必需。如果要在后台开启 GitHub 登录或使用云对象存储，需要启用 PHP 的 curl 扩展。',
             ],
             [
                 'group' => '扩展能力',
@@ -115,7 +115,7 @@ final class Requirements
                 'detail' => class_exists('ZipArchive') ? '已启用' : '未启用',
                 'ok' => class_exists('ZipArchive'),
                 'required' => false,
-                'hint' => '非必需。用于后台一键备份与恢复，以及从 GitHub Releases 自动更新。',
+                'hint' => '非必需。用于后台备份与恢复，以及从 GitHub Releases 自动更新。',
             ],
             ...$dirs,
         ];

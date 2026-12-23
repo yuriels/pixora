@@ -48,7 +48,7 @@ $showUploadCta = $showUploadCta ?? true;
     <div class="empty-state" data-library-empty hidden>
         <span class="empty-glyph"><?= icon('aperture') ?></span>
         <h2 data-empty-title>图库还是空的</h2>
-        <p data-empty-text>上传第一张图片，它会立刻出现在这里。</p>
+        <p data-empty-text>上传后图片会显示在这里。</p>
         <?php if ($showUploadCta): ?>
             <a class="btn btn-primary" href="<?= e($uploadHref) ?>"><?= icon('upload') ?>去上传</a>
         <?php endif; ?>

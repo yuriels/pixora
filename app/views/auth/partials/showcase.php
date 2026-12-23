@@ -1,13 +1,13 @@
 <section class="entry-showcase">
     <div class="entry-showcase-top">
         <span class="entry-brand"><?= brand_html('brand brand-dark', true) ?></span>
-        <span class="entry-live"><i></i> 私有图床 · 运行中</span>
+        <span class="entry-live"><i></i> 自托管图床</span>
     </div>
 
     <div class="entry-hero">
-        <p class="entry-kicker"><i></i> 自托管影像空间</p>
-        <h1>你的图片，<br>只属于你的<br><span class="entry-hl">服务器。</span></h1>
-        <p class="entry-lead">上传、整理、复制直链，都在自己的域名下完成。没有第三方，也没有藏在角落里的限制。</p>
+        <p class="entry-kicker"><i></i> 自托管图床</p>
+        <h1>上传图片，<br>整理图库，<br><span class="entry-hl">复制链接。</span></h1>
+        <p class="entry-lead">上传、整理图片并复制链接。默认使用本地存储，也可在后台配置云对象存储。</p>
     </div>
 
     <div class="entry-work" aria-hidden="true">
@@ -32,7 +32,7 @@
         <div class="work-tile work-tile-paper">
             <div class="work-tile-head"><span>图库</span><span>JPG · PNG · WebP · GIF</span></div>
             <div class="work-art-typo"><span>图</span><i></i></div>
-            <div class="work-tile-foot"><strong>搜索、筛选、一键复制</strong></div>
+            <div class="work-tile-foot"><strong>搜索、筛选、复制链接</strong></div>
         </div>
         <div class="work-tile work-tile-violet">
             <div class="work-tile-head"><span>直链</span><span>Markdown / HTML</span></div>
@@ -41,7 +41,7 @@
                 <span class="work-dot"></span>
                 <span class="work-dot work-dot-cyan"></span>
             </div>
-            <div class="work-tile-foot"><strong>每一张图片都有直链</strong></div>
+            <div class="work-tile-foot"><strong>提供原图与缩略图地址</strong></div>
         </div>
     </div>
 

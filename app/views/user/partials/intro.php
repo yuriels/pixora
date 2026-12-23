@@ -2,7 +2,7 @@
     <div class="user-intro-copy">
         <span class="user-intro-kicker"><?= icon('aperture') ?> 个人空间</span>
         <h1 class="user-greeting"><?= e($greeting) ?>，<?= e($user['username'] ?? '') ?>。</h1>
-        <p class="user-intro-lead"><?= !empty($canUpload) ? '把想分享的画面放进来，直链会立刻准备好。' : '管理员暂时关闭了普通用户上传，你仍可以查看和管理已有图片。' ?></p>
+        <p class="user-intro-lead"><?= !empty($canUpload) ? '上传图片后，可在图库中查看和复制链接。' : '管理员暂时关闭了普通用户上传，你仍可以查看和管理已有图片。' ?></p>
     </div>
     <div class="user-intro-stats" aria-label="我的图片统计">
         <div>

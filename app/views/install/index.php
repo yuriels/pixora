@@ -30,8 +30,8 @@ $site = is_array($site) ? $site : [];
         <section class="install-card">
             <header class="install-heading">
                 <span class="chip"><?= icon('aperture') ?> 第 1 步，共 3 步</span>
-                <h1>先确认服务器准备好了。</h1>
-                <p>Pixora 只需要 PHP 8.2+、SQLite 和 GD，不用装 Composer，也不用 Node。下面标红的项目必须解决后才能继续。</p>
+                <h1>服务器环境检查</h1>
+                <p>Pixora 需要 PHP 8.2+、SQLite 和 GD，无需 Composer 或 Node。标红项目需要处理后才能继续。</p>
             </header>
 
             <?php if ($errors): ?>
@@ -84,7 +84,7 @@ $site = is_array($site) ? $site : [];
             <div class="install-form-col">
                 <header class="install-heading">
                     <span class="chip"><?= icon('globe') ?> 第 2 步，共 3 步</span>
-                    <h1>你的图床叫什么，放在哪里？</h1>
+                    <h1>站点信息</h1>
                     <p>站点地址用来拼接每一张图片的直链，之后也可以在设置里修改。</p>
                 </header>
 
@@ -149,7 +149,7 @@ $site = is_array($site) ? $site : [];
                         <span class="rewrite-indicator" aria-hidden="true"></span>
                         <div>
                             <strong data-rewrite-title>正在检测链接重写…</strong>
-                            <p data-rewrite-desc>如果服务器支持 URL 重写，会生成 example.com/app 这样的简洁地址；否则自动改用 index.php?r=… 兼容地址。两种方式功能完全一致。</p>
+                            <p data-rewrite-desc>如果服务器支持 URL 重写，会使用 example.com/app 形式的简洁地址；否则使用 index.php?r=… 兼容地址。两种方式提供相同的页面与 API 功能。</p>
                         </div>
                     </div>
                 </div>
@@ -164,14 +164,14 @@ $site = is_array($site) ? $site : [];
                 <div class="side-note">
                     <h3>安装时会创建</h3>
                     <ul class="plain-list">
-                        <li><code>config/config.php</code><span>站点与安全配置</span></li>
+                        <li><code>config/config.php</code><span>站点与运行配置</span></li>
                         <li><code>data/pixora.sqlite</code><span>图片索引和管理员信息</span></li>
-                        <li><code>public/uploads/i/</code><span>按年月归档的图片文件</span></li>
+                        <li><code>public/uploads/i/</code><span>按年月归档的本地图片文件（启用云存储后新图片存入云端）</span></li>
                     </ul>
                 </div>
                 <div class="side-note side-note-accent">
-                    <h3>为什么图片放在 public 里？</h3>
-                    <p>数据库和配置都在公共目录之外；只有图片放在 <code>public/uploads/</code>，让 Web 服务器直接返回文件，访问时不必经过 PHP，速度更快也更省资源。</p>
+                    <h3>图片存储位置</h3>
+                    <p>数据库和配置位于公共目录之外；默认图片保存在 <code>public/uploads/</code>，由 Web 服务器作为静态文件返回，不经过 PHP。安装后也可以在后台切换到云存储。</p>
                 </div>
             </aside>
         </form>
@@ -183,8 +183,8 @@ $site = is_array($site) ? $site : [];
             <div class="install-form-col">
                 <header class="install-heading">
                     <span class="chip"><?= icon('lock') ?> 第 3 步，共 3 步</span>
-                    <h1>最后，创建管理员账号。</h1>
-                    <p>这是进入管理台的唯一账号，也是上传和管理图片的凭据。请使用不少于 10 位的密码。</p>
+                    <h1>创建管理员账号</h1>
+                    <p>该账号用于登录管理台以及上传和管理图片，请设置不少于 10 位的密码。</p>
                 </header>
 
                 <?php if ($errors): ?>

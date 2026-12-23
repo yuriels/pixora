@@ -87,7 +87,7 @@ $actionUrl = route_url('/app/users/action');
                             <td data-label="最近登录"><?= !empty($row['last_login_at']) ? e(format_datetime($row['last_login_at'])) : '从未登录' ?></td>
                             <td data-label="操作" class="td-actions">
                                 <?php if ($isAdminRow): ?>
-                                    <span class="table-note"><?= $isSelf ? '当前登录' : '受保护' ?></span>
+                                    <span class="table-note"><?= $isSelf ? '当前登录' : '不可停用/删除' ?></span>
                                 <?php else: ?>
                                     <div class="row-actions">
                                         <form method="post" action="<?= e($actionUrl) ?>">

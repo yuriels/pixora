@@ -5,15 +5,19 @@ $checked = static fn (bool $value): string => $value ? ' checked' : '';
 $admin = $user ?? [];
 $initial = mb_strtoupper(mb_substr((string) ($admin['username'] ?? 'A'), 0, 1, 'UTF-8'), 'UTF-8');
 $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 587）', 'none' => '不加密（仅内网 / 本地中继）'];
+$storage = $storage ?? ['driver' => 'local', 'prefix' => '', 'providers' => [], 'has_curl' => function_exists('curl_init')];
+$storageDriver = (string) ($storage['driver'] ?? 'local');
+$storageProviders = (array) ($storage['providers'] ?? []);
 ?>
 <nav class="settings-tabs" aria-label="设置分区">
     <a href="#site">站点</a>
     <a href="#upload-rules">上传</a>
+    <a href="#storage">云存储</a>
     <a href="#access">用户与访问</a>
     <a href="#auth">登录方式</a>
     <a href="#update">版本更新</a>
     <a href="#backup">备份</a>
-    <a href="#security">账号安全</a>
+    <a href="#security">管理员密码</a>
     <a href="#api">API 令牌</a>
 </nav>
 
@@ -91,6 +95,137 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
 
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary">保存上传规则</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel" id="storage">
+            <header class="panel-head">
+                <span class="panel-icon"><?= icon('cloud') ?></span>
+                <div>
+                    <h2>云存储</h2>
+                    <p>选择图片的存储位置。支持本地磁盘、阿里云 OSS、腾讯云 COS、七牛云 Kodo、又拍云，以及兼容 AWS S3 / Cloudflare R2 / MinIO 的 S3 协议服务。切换后新上传的图片写入所选后端，已有图片继续使用原存储位置与链接。</p>
+                </div>
+            </header>
+
+            <?php if (empty($storage['has_curl'])): ?>
+                <div class="callout callout-warn callout-inline storage-curl-warn"><?= icon('alert') ?><span>当前 PHP 未启用 cURL 扩展，只能使用本地存储；启用 curl 后才能配置云存储与测试连接。</span></div>
+            <?php endif; ?>
+
+            <form method="post" action="<?= e($actionUrl) ?>" class="form-stack storage-form">
+                <?= \Pixora\Csrf::field() ?>
+                <input type="hidden" name="action" value="storage">
+
+                <div class="storage-driver-grid" role="radiogroup" aria-label="存储驱动">
+                    <?php foreach ($storageProviders as $providerId => $provider): ?>
+                        <?php
+                        $providerId = (string) $providerId;
+                        $meta = (array) ($provider['meta'] ?? []);
+                        $selected = $storageDriver === $providerId;
+                        $ready = !empty($provider['ready']);
+                        ?>
+                        <label class="storage-driver-card<?= $selected ? ' is-selected' : '' ?>">
+                            <input type="radio" name="storage_driver" value="<?= e($providerId) ?>" data-storage-driver<?= $selected ? ' checked' : '' ?>>
+                            <span class="storage-driver-body">
+                                <span class="storage-driver-top">
+                                    <strong><?= e((string) ($meta['label'] ?? $providerId)) ?></strong>
+                                    <span class="storage-driver-badge<?= $ready ? ' is-ready' : '' ?>"><?= $ready ? '已配置' : ($providerId === 'local' ? '默认' : '待配置') ?></span>
+                                </span>
+                                <span class="storage-driver-desc"><?= e((string) ($meta['description'] ?? '')) ?></span>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+
+                <label class="field">
+                    <span class="field-label">对象键前缀 <em>可选</em></span>
+                    <span class="input-wrap"><input type="text" name="storage_prefix" value="<?= e((string) ($storage['prefix'] ?? '')) ?>" placeholder="例如 pixora 或 images/pixora" maxlength="128" spellcheck="false" autocomplete="off"></span>
+                    <span class="field-help">写入云存储时，对象键会加上此前缀（如 <code>pixora/i/2026/12/…</code>）；本地存储不受影响，已有图片的键不会改变。</span>
+                </label>
+
+                <?php foreach ($storageProviders as $providerId => $provider): ?>
+                    <?php
+                    $providerId = (string) $providerId;
+                    if ($providerId === 'local') {
+                        continue;
+                    }
+                    $meta = (array) ($provider['meta'] ?? []);
+                    $values = (array) ($provider['values'] ?? []);
+                    $hasSecrets = (array) ($provider['has_secrets'] ?? []);
+                    $fields = (array) ($meta['fields'] ?? []);
+                    ?>
+                    <div class="method-config storage-profile" data-storage-profile="<?= e($providerId) ?>"<?= $storageDriver !== $providerId ? ' hidden' : '' ?>>
+                        <div class="method-head">
+                            <span class="method-badge"><?= e((string) ($meta['badge'] ?? strtoupper($providerId))) ?></span>
+                            <div>
+                                <strong><?= e((string) ($meta['label'] ?? $providerId)) ?></strong>
+                                <p><?= e((string) ($meta['help'] ?? '')) ?></p>
+                            </div>
+                        </div>
+                        <div class="storage-field-grid">
+                            <?php foreach ($fields as $fieldName => $field): ?>
+                                <?php
+                                $fieldName = (string) $fieldName;
+                                $type = (string) ($field['type'] ?? 'text');
+                                $inputName = 'storage_' . $providerId . '_' . $fieldName;
+                                $value = (string) ($values[$fieldName] ?? '');
+                                $fieldLabel = (string) ($field['label'] ?? $fieldName);
+                                $help = (string) ($field['help'] ?? '');
+                                ?>
+                                <?php if ($type === 'checkbox'): ?>
+                                    <label class="storage-check-row">
+                                        <span class="switch-copy">
+                                            <strong><?= e($fieldLabel) ?></strong>
+                                            <span><?= e($help) ?></span>
+                                        </span>
+                                        <span class="switch">
+                                            <input type="checkbox" name="<?= e($inputName) ?>" value="1"<?= $value === '1' ? ' checked' : '' ?>>
+                                            <span class="switch-ui" aria-hidden="true"></span>
+                                        </span>
+                                    </label>
+                                <?php elseif ($type === 'secret'): ?>
+                                    <label class="field">
+                                        <span class="field-label"><?= e($fieldLabel) ?></span>
+                                        <span class="input-wrap">
+                                            <input type="password" name="<?= e($inputName) ?>" value="" placeholder="<?= !empty($hasSecrets[$fieldName]) ? '已保存，留空则不修改' : e((string) ($field['placeholder'] ?? '')) ?>" autocomplete="new-password">
+                                            <button type="button" class="input-action" data-toggle-password aria-label="显示密码"><?= icon('eye') ?></button>
+                                        </span>
+                                        <span class="field-help">敏感信息不会回显；留空表示保持已保存的值不变。</span>
+                                    </label>
+                                <?php else: ?>
+                                    <label class="field<?= $type === 'url' ? ' storage-field-wide' : '' ?>">
+                                        <span class="field-label"><?= e($fieldLabel) ?></span>
+                                        <span class="input-wrap">
+                                            <input type="<?= $type === 'url' ? 'url' : 'text' ?>" name="<?= e($inputName) ?>" value="<?= e($value) ?>" placeholder="<?= e((string) ($field['placeholder'] ?? '')) ?>" spellcheck="false" autocomplete="<?= e((string) ($field['autocomplete'] ?? 'off')) ?>"<?= $type === 'url' ? ' inputmode="url"' : '' ?>>
+                                        </span>
+                                        <?php if ($help !== ''): ?><span class="field-help"><?= e($help) ?></span><?php endif; ?>
+                                    </label>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+
+                <div class="callout callout-info callout-inline">
+                    <?= icon('info') ?>
+                    <span>图片会按记录保存所属存储驱动：切换后端只影响之后上传的图片，旧图片仍从原位置加载与删除。建议 Bucket 设置为公共读，或通过 CDN/自定义域名提供公开访问；云端图片不包含在站内本地备份 ZIP 中，请自行在云服务商侧备份。</span>
+                </div>
+
+                <div class="form-actions">
+                    <span class="form-actions-note">保存后立即对之后上传的图片生效；切换驱动不会移动已有的图片文件。</span>
+                    <button type="submit" class="btn btn-primary">保存云存储设置</button>
+                </div>
+            </form>
+
+            <form method="post" action="<?= e($actionUrl) ?>" class="test-mail-form">
+                <?= \Pixora\Csrf::field() ?>
+                <input type="hidden" name="action" value="test_storage">
+                <div class="test-mail-copy">
+                    <strong><?= icon('cloud') ?> 测试已保存的存储连接</strong>
+                    <span>使用当前已保存的存储配置上传一个极小的测试对象再删除，确认凭据、Bucket 权限与网络可用。切换驱动或修改配置后请先保存，再测试连接。</span>
+                </div>
+                <div class="test-mail-fields storage-test-action">
+                    <button type="submit" class="btn btn-ghost"><?= icon('check') ?>测试连接</button>
                 </div>
             </form>
         </section>
@@ -400,7 +535,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <div class="callout callout-warn update-requirements">
                     <?= icon('alert') ?>
                     <div>
-                        <strong>当前环境暂不满足一键更新条件</strong>
+                        <strong>当前环境暂不满足自动更新条件</strong>
                         <ul>
                             <?php foreach ($updateMissing as $missing): ?><li><?= e($missing) ?></li><?php endforeach; ?>
                         </ul>
@@ -416,7 +551,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <?php if ($hasUpdate && $release !== null): ?>
                     <form method="post" action="<?= e(route_url('/app/update/apply')) ?>">
                         <?= \Pixora\Csrf::field() ?>
-                        <button type="submit" class="btn btn-primary"<?= $updateReady ? '' : ' disabled' ?> data-confirm-submit="<?= e($confirmUpdate) ?>"><?= icon('download') ?>一键更新到 v<?= e((string) $release['version']) ?></button>
+                        <button type="submit" class="btn btn-primary"<?= $updateReady ? '' : ' disabled' ?> data-confirm-submit="<?= e($confirmUpdate) ?>"><?= icon('download') ?>更新到 v<?= e((string) $release['version']) ?></button>
                     </form>
                 <?php endif; ?>
                 <a class="btn btn-quiet" href="<?= e((string) ($release['html_url'] ?? $releasesPageUrl)) ?>" target="_blank" rel="noopener noreferrer"><?= icon('external') ?>查看 Release</a>
@@ -465,7 +600,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <span class="panel-icon"><?= icon('archive') ?></span>
                 <div>
                     <h2>备份与恢复</h2>
-                    <p>创建包含程序代码、配置、数据库快照和全部上传图片的完整 ZIP 备份。备份保存在服务器数据目录中，不会通过网页公开。</p>
+                    <p>创建包含程序代码、配置、数据库快照和本地图片文件的完整 ZIP 备份。备份保存在服务器数据目录（public 之外）；云存储中的图片不包含在备份 ZIP 内。</p>
                 </div>
             </header>
 
@@ -534,7 +669,7 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
                 <div>
                     <strong>备份说明</strong>
                     <ul>
-                        <li>手动备份包含程序代码、<code>config/config.php</code>、数据库快照与 <code>public/uploads/</code> 下的全部图片。</li>
+                        <li>手动备份包含程序代码、<code>config/config.php</code>、数据库快照与 <code>public/uploads/</code> 下的本地图片文件；使用云存储后上传的图片保存在对象存储中，不包含在备份 ZIP 内，请同时在云服务商侧做好备份。</li>
                         <li>自动更新前会创建“更新前自动备份”，恢复备份前会创建“恢复前自动备份”，可用于回滚。</li>
                         <li>恢复不会删除备份之后新增的图片文件，但数据库会回退到备份时的状态；建议恢复后检查图片列表。</li>
                         <li>备份文件可能包含数据库与配置信息，请仅下载到自己信任的设备保存，不要公开分享。</li>
@@ -708,8 +843,8 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
 
         <section class="panel panel-compact side-tip">
             <span class="panel-icon"><?= icon('shield') ?></span>
-            <h2>定期备份更安心</h2>
-            <p>在“备份”分区可以一键打包代码、配置、数据库与全部图片，并下载到本地保存。自动更新前系统也会先创建一份完整备份。</p>
+            <h2>备份提示</h2>
+            <p>在“备份”分区可以创建包含程序代码、配置、数据库与本地图片的备份，并下载到本地保存。自动更新前系统也会创建一份完整备份。</p>
         </section>
     </aside>
 </div>

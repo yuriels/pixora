@@ -161,7 +161,7 @@
                 emptyText.textContent = '换一个关键词或格式筛选试试，也可以直接上传新的图片。';
             } else {
                 emptyTitle.textContent = '图库还是空的';
-                emptyText.textContent = '上传第一张图片，它会立刻出现在这里。';
+                emptyText.textContent = '上传后图片会显示在这里。';
             }
         }
         loadMoreBtn.hidden = isEmpty || state.page >= state.pages;

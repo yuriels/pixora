@@ -29,6 +29,8 @@ final class Settings
         'smtp_from_name' => '',
         'update_use_mirror' => '0',
         'update_mirror_url' => '',
+        'storage_driver' => 'local',
+        'storage_prefix' => '',
     ];
 
     public static function all(): array

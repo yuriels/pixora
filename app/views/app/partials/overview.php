@@ -12,7 +12,7 @@
     <div class="overview-cell">
         <span class="overview-label">存储占用</span>
         <strong class="overview-value"><?= e(format_bytes((int) ($stats['bytes'] ?? 0))) ?></strong>
-        <span class="overview-note"><?= ($stats['disk_free'] ?? null) !== null ? '磁盘剩余 ' . e(format_bytes((int) $stats['disk_free'])) : '原图与缩略图' ?></span>
+        <span class="overview-note"><?php if (!empty($stats['is_cloud'])): ?>存储于 <?= e((string) ($stats['storage_label'] ?? '云存储')) ?><?php elseif (($stats['disk_free'] ?? null) !== null): ?>磁盘剩余 <?= e(format_bytes((int) $stats['disk_free'])) ?><?php else: ?>原图与缩略图<?php endif; ?></span>
     </div>
     <div class="overview-cell overview-cell-accent">
         <span class="overview-label">今日新增</span>

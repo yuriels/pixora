@@ -24,6 +24,7 @@
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-aperture" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m14.5 3.3-2.6 4.6"/><path d="M20.7 8.5h-5.2"/><path d="m20.3 15.5-7-4"/><path d="m9.5 20.7 2.6-4.6"/><path d="M3.3 15.5h5.2"/><path d="m3.7 8.5 7 4"/></symbol>
     <symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M4 6h16l2 7v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5l2-7Z"/><path d="M2 13h20"/><path d="M6 17h.01"/><path d="M10 17h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 19a4.5 4.5 0 0 1-.7-8.95A5.8 5.8 0 0 1 17.6 9a5 5 0 0 1-.6 10H7.5Z"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 7.8 8 9 4.6-1.2 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 5-4 14"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>

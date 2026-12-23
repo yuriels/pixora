@@ -191,6 +191,26 @@
         });
     }
 
+    // 设置页：切换存储驱动时显示对应的配置面板。
+    var storageRadios = document.querySelectorAll('[data-storage-driver]');
+    if (storageRadios.length) {
+        var syncStorageProfiles = function () {
+            var selected = document.querySelector('[data-storage-driver]:checked');
+            var value = selected ? selected.value : 'local';
+            document.querySelectorAll('[data-storage-profile]').forEach(function (panel) {
+                panel.hidden = panel.getAttribute('data-storage-profile') !== value;
+            });
+            document.querySelectorAll('.storage-driver-card').forEach(function (card) {
+                var input = card.querySelector('[data-storage-driver]');
+                card.classList.toggle('is-selected', !!(input && input.checked));
+            });
+        };
+        storageRadios.forEach(function (radio) {
+            radio.addEventListener('change', syncStorageProfiles);
+        });
+        syncStorageProfiles();
+    }
+
     // 上传或删除后刷新侧栏里的图片数量与存储占用。
     UI.refreshStats = function () {
         var cfg = window.PIXORA || {};
@@ -219,6 +239,10 @@
                 var metaEl = document.querySelector('.storage-meta');
                 if (metaEl) {
                     metaEl.textContent = '已用 ' + data.bytes_label + (data.disk_free_label ? '，磁盘剩余 ' + data.disk_free_label : '');
+                }
+                var storageLabelEl = document.querySelector('[data-storage-label]');
+                if (storageLabelEl && data.storage_label) {
+                    storageLabelEl.textContent = data.storage_label;
                 }
                 var userCountEl = document.querySelector('[data-user-image-count]');
                 if (userCountEl) {

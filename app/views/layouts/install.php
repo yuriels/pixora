@@ -14,7 +14,7 @@ $jsConfig = array_merge([
 <header class="install-top">
     <a class="brand" href="<?= e(install_url('/install')) ?>"><?= brand_html('brand') ?></a>
     <div class="install-top-right">
-        <span class="install-top-note">约 2 分钟完成</span>
+        <span class="install-top-note">三步完成安装</span>
         <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">
             <span class="theme-icon-sun"><?= icon('sun') ?></span>
             <span class="theme-icon-moon"><?= icon('moon') ?></span>

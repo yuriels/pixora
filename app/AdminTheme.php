@@ -7,7 +7,7 @@ final class AdminTheme
 {
     public const DEFAULT = 'ink';
     public const SIDEBAR_DEFAULT = 'floating';
-    public const SIDEBAR_COLOR_DEFAULT = 'auto';
+    public const SIDEBAR_COLOR_DEFAULT = 'glass';
 
     private const SIDEBAR_STYLES = [
         'floating' => [
@@ -21,6 +21,11 @@ final class AdminTheme
     ];
 
     private const SIDEBAR_COLORS = [
+        'glass' => [
+            'label' => '毛玻璃白',
+            'description' => '半透明磨砂白底，深色文字与柔和透光效果。',
+            'preview' => ['from' => '#ffffff', 'to' => '#d5e2f7'],
+        ],
         'auto' => [
             'label' => '跟随主题',
             'description' => '使用当前后台主题自带的侧栏配色。',

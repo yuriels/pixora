@@ -38,7 +38,7 @@ final class Settings
         'storage_prefix' => '',
         'admin_theme' => 'ink',
         'admin_sidebar_style' => 'floating',
-        'admin_sidebar_color' => 'auto',
+        'admin_sidebar_color' => 'glass',
     ];
 
     public static function all(): array

@@ -198,6 +198,12 @@ html[data-admin-theme="ink"] {
     --sidebar-active-bg: linear-gradient(135deg, #4d6dff 0%, #2f55e8 60%, #2747c9 100%);
     --sidebar-active-shadow: 0 16px 30px -16px rgba(47, 85, 232, 0.85);
     --panel-sheen: rgba(255, 255, 255, 0.8);
+    --glass-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.46));
+    --glass-bg-soft: linear-gradient(150deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.32));
+    --glass-border: rgba(255, 255, 255, 0.82);
+    --glass-sheen: rgba(255, 255, 255, 0.92);
+    --glass-shadow: 0 18px 44px -28px rgba(18, 32, 51, 0.32);
+    --glass-filter: blur(20px) saturate(155%);
     --shadow-sm: 0 4px 16px -8px rgba(18, 32, 51, 0.16);
     --shadow-md: 0 22px 52px -26px rgba(18, 32, 51, 0.34);
     --shadow-lg: 0 42px 90px -44px rgba(18, 32, 51, 0.42);
@@ -246,6 +252,12 @@ html[data-admin-theme="midnight"] {
     --sidebar-active-bg: linear-gradient(135deg, #4f6df5 0%, #3a55d6 100%);
     --sidebar-active-shadow: 0 16px 30px -16px rgba(40, 64, 180, 0.9);
     --panel-sheen: rgba(255, 255, 255, 0.05);
+    --glass-bg: linear-gradient(150deg, rgba(46, 68, 108, 0.62), rgba(18, 30, 52, 0.5));
+    --glass-bg-soft: linear-gradient(150deg, rgba(31, 50, 82, 0.58), rgba(18, 31, 53, 0.4));
+    --glass-border: rgba(170, 194, 255, 0.13);
+    --glass-sheen: rgba(255, 255, 255, 0.09);
+    --glass-shadow: 0 22px 52px -30px rgba(2, 6, 16, 0.78);
+    --glass-filter: blur(20px) saturate(155%);
     --shadow-sm: 0 2px 12px rgba(4, 9, 20, 0.28);
     --shadow-md: 0 20px 54px -26px rgba(4, 9, 20, 0.72);
     --shadow-lg: 0 42px 100px -44px rgba(4, 9, 20, 0.86);
@@ -294,6 +306,12 @@ html[data-admin-theme="forest"] {
     --sidebar-active-bg: linear-gradient(135deg, #2f9f82 0%, #1f7a66 100%);
     --sidebar-active-shadow: 0 16px 30px -16px rgba(31, 122, 102, 0.9);
     --panel-sheen: rgba(255, 255, 255, 0.05);
+    --glass-bg: linear-gradient(150deg, rgba(40, 72, 62, 0.62), rgba(15, 31, 27, 0.5));
+    --glass-bg-soft: linear-gradient(150deg, rgba(27, 52, 45, 0.58), rgba(16, 32, 28, 0.4));
+    --glass-border: rgba(150, 226, 197, 0.12);
+    --glass-sheen: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 22px 52px -30px rgba(2, 10, 8, 0.72);
+    --glass-filter: blur(20px) saturate(155%);
     --shadow-sm: 0 2px 12px rgba(3, 12, 10, 0.28);
     --shadow-md: 0 20px 54px -26px rgba(3, 12, 10, 0.72);
     --shadow-lg: 0 42px 100px -44px rgba(3, 12, 10, 0.86);
@@ -342,6 +360,12 @@ html[data-admin-theme="dusk"] {
     --sidebar-active-bg: linear-gradient(135deg, #8f6ae8 0%, #6d4fc4 100%);
     --sidebar-active-shadow: 0 16px 30px -16px rgba(93, 64, 178, 0.9);
     --panel-sheen: rgba(255, 255, 255, 0.05);
+    --glass-bg: linear-gradient(150deg, rgba(68, 52, 102, 0.62), rgba(30, 22, 48, 0.5));
+    --glass-bg-soft: linear-gradient(150deg, rgba(50, 38, 78, 0.58), rgba(33, 24, 53, 0.4));
+    --glass-border: rgba(214, 190, 255, 0.14);
+    --glass-sheen: rgba(255, 255, 255, 0.08);
+    --glass-shadow: 0 22px 52px -30px rgba(6, 3, 14, 0.72);
+    --glass-filter: blur(20px) saturate(155%);
     --shadow-sm: 0 2px 12px rgba(8, 4, 16, 0.28);
     --shadow-md: 0 20px 54px -26px rgba(8, 4, 16, 0.72);
     --shadow-lg: 0 42px 100px -44px rgba(8, 4, 16, 0.86);
@@ -8650,4 +8674,211 @@ html[data-sidebar-color="graphite"] {
 .iam-mark .icon {
     width: 1.2rem;
     height: 1.2rem;
+}
+
+/* ==========================================================================
+   Frosted glass sidebar & content cards
+   ========================================================================== */
+
+html[data-sidebar-color="glass"] {
+    --sidebar-bg: #f4f8ff;
+    --sidebar-grad: radial-gradient(320px 260px at 8% 0%, rgba(93, 126, 255, 0.2), transparent 70%), radial-gradient(260px 220px at 100% 88%, rgba(246, 168, 28, 0.14), transparent 72%), linear-gradient(160deg, rgba(255, 255, 255, 0.9) 0%, rgba(242, 247, 255, 0.62) 100%);
+    --sidebar-panel: rgba(255, 255, 255, 0.56);
+    --sidebar-panel-border: rgba(255, 255, 255, 0.86);
+    --sidebar-ink: #17273d;
+    --sidebar-muted: #5f7189;
+    --sidebar-item: #40546d;
+    --sidebar-item-hover: rgba(24, 42, 70, 0.065);
+    --sidebar-border: rgba(24, 42, 70, 0.1);
+    --sidebar-active-bg: linear-gradient(135deg, #4d6dff 0%, #2f55e8 60%, #2747c9 100%);
+    --sidebar-active-shadow: 0 16px 30px -16px rgba(47, 85, 232, 0.55);
+}
+
+html[data-sidebar-color="glass"] .sidebar {
+    background-color: rgba(247, 250, 255, 0.72);
+    background-image: var(--sidebar-grad);
+    scrollbar-color: rgba(24, 42, 70, 0.22) transparent;
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    backdrop-filter: blur(22px) saturate(165%);
+}
+
+html[data-sidebar-style="floating"][data-sidebar-color="glass"] .sidebar,
+html[data-sidebar-color="glass"]:not([data-sidebar-style]) .sidebar {
+    border-color: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 24px 56px -34px rgba(18, 32, 51, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+html[data-sidebar-color="glass"] .sidebar::before {
+    background-image: radial-gradient(circle at 1px 1px, rgba(24, 42, 70, 0.18) 1px, transparent 1.5px);
+    opacity: 0.2;
+}
+
+html[data-sidebar-color="glass"] .sidebar .nav-item:hover {
+    color: var(--sidebar-ink);
+}
+
+html[data-sidebar-color="glass"] .sidebar .nav-item.is-active:hover {
+    color: #fff;
+}
+
+html[data-sidebar-color="glass"] .sidebar .nav-item:focus-visible {
+    outline-color: var(--accent);
+}
+
+html[data-sidebar-color="glass"] .sidebar .nav-count {
+    background: rgba(24, 42, 70, 0.08);
+    color: #42566e;
+}
+
+html[data-sidebar-color="glass"] .sidebar .nav-item.is-active .nav-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+}
+
+html[data-sidebar-color="glass"] .sidebar .icon-btn:hover {
+    color: var(--sidebar-ink);
+}
+
+html[data-sidebar-color="glass"] .sidebar .storage-card {
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.42));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 16px 30px -24px rgba(18, 32, 51, 0.28);
+}
+
+html[data-sidebar-color="glass"] .sidebar .sidebar-update {
+    border-color: rgba(190, 120, 0, 0.28);
+    background: rgba(255, 190, 70, 0.16);
+    color: #6b4300;
+}
+
+html[data-sidebar-color="glass"] .sidebar .sidebar-update:hover {
+    border-color: rgba(190, 120, 0, 0.45);
+    background: rgba(255, 190, 70, 0.24);
+    color: #4f3100;
+}
+
+html[data-sidebar-color="glass"] .sidebar .sidebar-update-copy small {
+    color: rgba(107, 67, 0, 0.72);
+}
+
+.sidebar-color-swatch.is-glass {
+    background: linear-gradient(135deg, #ffffff 0%, #e8f0ff 58%, #d5e2f7 100%);
+    box-shadow: inset 0 0 0 1px rgba(24, 42, 70, 0.12), 0 5px 12px -7px rgba(24, 42, 70, 0.35);
+}
+
+.sidebar-color-swatch.is-glass::before {
+    background: rgba(47, 85, 232, 0.4);
+    box-shadow: 0 7px 0 rgba(24, 42, 70, 0.16);
+}
+
+/* 右侧内容区大卡片 */
+html[data-admin-theme] .app-shell .main .panel,
+html[data-admin-theme] .app-shell .main .dropzone,
+html[data-admin-theme] .app-shell .main .overview-strip,
+html[data-admin-theme] .app-shell .main .settings-tabs,
+html[data-admin-theme] .app-shell .main .recent-card,
+html[data-admin-theme] .app-shell .main .summary-cell {
+    border-color: var(--glass-border);
+    background: var(--glass-bg);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+}
+
+/* 右侧内容区小卡片与选项卡片 */
+html[data-admin-theme] .app-shell .main .method-config,
+html[data-admin-theme] .app-shell .main .account-bridge,
+html[data-admin-theme] .app-shell .main .callback-box,
+html[data-admin-theme] .app-shell .main .backup-item,
+html[data-admin-theme] .app-shell .main .queue-item,
+html[data-admin-theme] .app-shell .main .empty-state,
+html[data-admin-theme] .app-shell .main .empty-inline,
+html[data-admin-theme] .app-shell .main .storage-driver-card,
+html[data-admin-theme] .app-shell .main .theme-option,
+html[data-admin-theme] .app-shell .main .sidebar-style-option,
+html[data-admin-theme] .app-shell .main .sidebar-color-option,
+html[data-admin-theme] .app-shell .main .update-mode-option,
+html[data-admin-theme] .app-shell .main .update-status {
+    border-color: var(--glass-border);
+    background: var(--glass-bg-soft);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), 0 10px 24px -22px rgba(18, 32, 51, 0.35);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    backdrop-filter: blur(14px) saturate(145%);
+}
+
+html[data-admin-theme] .app-shell .main .callback-box,
+html[data-admin-theme] .app-shell .main .empty-state,
+html[data-admin-theme] .app-shell .main .empty-inline {
+    border-color: var(--line-strong);
+}
+
+html[data-admin-theme] .app-shell .main .queue-item.is-done {
+    border-color: rgba(20, 118, 79, 0.28);
+}
+
+html[data-admin-theme] .app-shell .main .queue-item.is-error {
+    border-color: rgba(204, 58, 51, 0.3);
+    background: linear-gradient(rgba(204, 58, 51, 0.1), rgba(204, 58, 51, 0.1)), var(--glass-bg-soft);
+}
+
+html[data-admin-theme] .app-shell .main .theme-option:hover,
+html[data-admin-theme] .app-shell .main .sidebar-style-option:hover,
+html[data-admin-theme] .app-shell .main .sidebar-color-option:hover,
+html[data-admin-theme] .app-shell .main .update-mode-option:hover,
+html[data-admin-theme] .app-shell .main .storage-driver-card:hover {
+    border-color: var(--line-strong);
+    background: var(--glass-bg);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), var(--glass-shadow);
+}
+
+html[data-admin-theme] .app-shell .main .theme-option.is-selected,
+html[data-admin-theme] .app-shell .main .sidebar-style-option.is-selected,
+html[data-admin-theme] .app-shell .main .sidebar-color-option.is-selected,
+html[data-admin-theme] .app-shell .main .update-mode-option.is-selected,
+html[data-admin-theme] .app-shell .main .storage-driver-card.is-selected {
+    border-color: var(--accent);
+    background: var(--glass-bg);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), 0 0 0 1px var(--accent), 0 14px 30px -24px var(--accent);
+}
+
+html[data-admin-theme] .app-shell .main .storage-driver-card.is-selected {
+    background: linear-gradient(135deg, var(--accent-soft), transparent 85%), var(--glass-bg);
+}
+
+html[data-admin-theme] .app-shell .main .update-status-new {
+    border-color: rgba(92, 124, 250, 0.32);
+    background: linear-gradient(135deg, var(--accent-soft), transparent 85%), var(--glass-bg);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), var(--glass-shadow);
+}
+
+html[data-admin-theme] .app-shell .main .backup-item.is-invalid {
+    border-color: rgba(199, 53, 46, 0.35);
+    background: linear-gradient(rgba(199, 53, 46, 0.1), rgba(199, 53, 46, 0.1)), var(--glass-bg);
+}
+
+html[data-admin-theme] .app-shell .main .recent-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), var(--glass-shadow);
+}
+
+html[data-admin-theme] .app-shell .main .dropzone:hover {
+    border-color: var(--line-strong);
+    box-shadow: inset 0 1px 0 var(--glass-sheen), var(--shadow-lg);
+}
+
+html[data-admin-theme] .app-shell .main .dropzone:focus-visible {
+    border-color: var(--accent);
+    box-shadow: var(--focus), var(--glass-shadow);
+}
+
+html[data-admin-theme] .app-shell .main .dropzone.is-dragover {
+    border-color: var(--accent);
+    background: linear-gradient(150deg, var(--accent-soft), rgba(255, 255, 255, 0.48));
+    box-shadow: 0 0 0 6px rgba(43, 70, 240, 0.13), var(--glass-shadow);
+}
+
+@media (max-width: 900px) {
+    html[data-sidebar-style="floating"][data-sidebar-color="glass"] .sidebar,
+    html[data-sidebar-color="glass"]:not([data-sidebar-style]) .sidebar {
+        box-shadow: 0 14px 32px -24px rgba(18, 32, 51, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
 }

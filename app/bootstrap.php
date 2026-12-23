@@ -8,7 +8,7 @@ define('CONFIG_PATH', ROOT_PATH . '/config');
 define('DATA_PATH', ROOT_PATH . '/data');
 define('PUBLIC_PATH', ROOT_PATH . '/public');
 define('VIEW_PATH', APP_PATH . '/views');
-define('PIXORA_VERSION', '1.6.1');
+define('PIXORA_VERSION', '1.7.0');
 
 require APP_PATH . '/helpers.php';
 

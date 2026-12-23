@@ -48,7 +48,7 @@ $values = array_merge([
 ], is_array($values ?? null) ? $values : []);
 $adminTheme = (string) ($values['admin_theme'] ?? 'ink');
 $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
-$adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'auto');
+$adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'glass');
 ?>
 <nav class="settings-tabs" aria-label="设置分区">
     <a href="#site">站点</a>
@@ -174,7 +174,7 @@ $adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'auto');
                         <div class="sidebar-color-section">
                             <div class="sidebar-style-head">
                                 <strong>侧栏配色</strong>
-                                <span>给左侧栏单独选择配色，默认跟随当前后台主题；也可以固定为其他颜色。</span>
+                                <span>给左侧栏单独选择配色，默认使用毛玻璃白；也可以跟随当前后台主题或固定为其他颜色。</span>
                             </div>
                             <div class="sidebar-color-grid" role="radiogroup" aria-label="侧栏配色">
                                 <?php foreach ($sidebarColors as $colorId => $color): ?>
@@ -185,7 +185,7 @@ $adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'auto');
                                     ?>
                                     <label class="sidebar-color-option<?= $colorSelected ? ' is-selected' : '' ?>" data-admin-sidebar-color-card title="<?= e((string) ($color['description'] ?? '')) ?>">
                                         <input type="radio" name="admin_sidebar_color" value="<?= e($colorId) ?>" data-admin-sidebar-color-option<?= $colorSelected ? ' checked' : '' ?>>
-                                        <span class="sidebar-color-swatch" style="--swatch-from: <?= e((string) ($colorPreview['from'] ?? '#4d6dff')) ?>; --swatch-to: <?= e((string) ($colorPreview['to'] ?? '#1b2940')) ?>;" aria-hidden="true"><i></i></span>
+                                        <span class="sidebar-color-swatch<?= $colorId === 'glass' ? ' is-glass' : '' ?>" style="--swatch-from: <?= e((string) ($colorPreview['from'] ?? '#4d6dff')) ?>; --swatch-to: <?= e((string) ($colorPreview['to'] ?? '#1b2940')) ?>;" aria-hidden="true"><i></i></span>
                                         <span class="sidebar-color-name"><?= e((string) ($color['label'] ?? $colorId)) ?></span>
                                         <span class="sidebar-color-check" aria-hidden="true"><?= icon('check') ?></span>
                                     </label>

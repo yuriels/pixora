@@ -144,7 +144,7 @@ Apache 将 `DocumentRoot` 指向 `public/` 并启用 `mod_rewrite` 即可；兼�
 
 **更新源模式**：设置 → 版本更新 → 更新源设置，可选「自动（优先镜像）」「自动（优先 GitHub）」「仅 GitHub Releases」「仅国内镜像」。国内镜像需自行部署 cc-origir 服务并填写自己的地址，不预置第三方镜像；仅允许官方域名与当前启用的镜像域名，生产环境强制 HTTPS。检查更新需要访问 `api.github.com`，结果会缓存（未登录 API 约 60 次/小时/IP）。
 
-**1.6.0 迁移说明**：从 1.5.x 升级会自动补齐 `users.iam_id`、`iam_issuer`、`iam_login` 与唯一索引；未配置 IAM 时不影响现有登录方式。
+**1.6.x 升级说明**：从 1.5.x 升级到 1.6.0+ 会自动补齐 `users.iam_id`、`iam_issuer`、`iam_login` 与唯一索引；未配置 IAM 时不影响现有登录方式。1.6.1 修复 IAM 未启用简洁链接时 Discovery 返回 404 的问题。
 
 ## API
 
@@ -197,7 +197,7 @@ curl -X POST "https://img.example.com/api/v1/upload" \
 
 **GitHub / IAM 登录失败？**
 
-核对设置页显示的回调地址与应用登记值完全一致（含协议、域名、端口、路径与查询参数），确认已启用 `curl`、`openssl`，且站点地址与浏览器实际访问地址一致。IAM 还需确认服务地址可访问 `/.well-known/openid-configuration`，授权范围包含 `openid profile email`。若使用自建 Origir IAM 1.4.1 或更早版本，请更新包含授权确认页 CSP 修复的版本。
+核对设置页显示的回调地址与应用登记值完全一致（含协议、域名、端口、路径与查询参数），确认已启用 `curl`、`openssl`，且站点地址与浏览器实际访问地址一致。IAM 还需确认服务地址可访问 Discovery（Pixora 会依次尝试 `/.well-known/openid-configuration` 与 `index.php?r=` 兼容地址），授权范围包含 `openid profile email`。若使用自建 Origir IAM 1.4.1 或更早版本，请更新包含授权确认页 CSP 修复的版本。
 
 **关闭密码登录后被锁住？**
 
@@ -223,7 +223,7 @@ php dev/make-samples.php /tmp/pixora-samples
 
 访问 `http://127.0.0.1:8130/install` 完成安装。
 
-**发布新版本**：更新 `app/bootstrap.php` 的 `PIXORA_VERSION` → 提交并创建同名标签（如 `v1.6.0`）→ 运行 `php dev/package.php` 生成 `pixora-<版本>.zip` → 创建正式 Release 并上传附件（不要勾选 Pre-release）。发布包顶层目录为 `pixora/`，不含配置、数据库、备份与用户图片；包内版本号必须与标签一致。若使用镜像，请同步发布包。
+**发布新版本**：更新 `app/bootstrap.php` 的 `PIXORA_VERSION` → 提交并创建同名标签（如 `v1.6.1`）→ 运行 `php dev/package.php` 生成 `pixora-<版本>.zip` → 创建正式 Release 并上传附件（不要勾选 Pre-release）。发布包顶层目录为 `pixora/`，不含配置、数据库、备份与用户图片；包内版本号必须与标签一致。若使用镜像，请同步发布包。
 
 ## 目录结构
 

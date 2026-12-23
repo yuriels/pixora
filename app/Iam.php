@@ -81,7 +81,25 @@ final class Iam
         if (!$refresh && self::$discoveryCache !== null && self::$discoveryCache['issuer'] === $issuer) {
             return self::$discoveryCache['endpoints'];
         }
-        $data = self::requestJson('GET', $issuer . '/.well-known/openid-configuration', ['Accept: application/json'], null, 'Discovery');
+        // 标准路径优先；若 IAM 站点未启用 URL 重写（/\.well-known 被 Web 服务器直接返回 404），
+        // 回退到 IAM 自带的 index.php?r= 兼容地址。
+        $candidates = [
+            $issuer . '/.well-known/openid-configuration',
+            $issuer . '/index.php?' . http_build_query(['r' => '/.well-known/openid-configuration']),
+        ];
+        $data = null;
+        $errors = [];
+        foreach ($candidates as $url) {
+            try {
+                $data = self::requestJson('GET', $url, ['Accept: application/json'], null, 'Discovery');
+                break;
+            } catch (RuntimeException $e) {
+                $errors[] = $e->getMessage();
+            }
+        }
+        if (!is_array($data)) {
+            throw new RuntimeException('IAM Discovery 获取失败：' . implode('；', $errors) . '。请确认 IAM 服务地址正确，且 IAM 站点允许访问 /.well-known/openid-configuration 或 index.php?r= 兼容地址。');
+        }
         $discoveredIssuer = self::normalizeIssuer((string) ($data['issuer'] ?? ''));
         if ($discoveredIssuer !== $issuer) {
             throw new RuntimeException('IAM Discovery 返回的 issuer 与后台填写的服务地址不一致。');

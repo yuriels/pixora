@@ -8,6 +8,28 @@ $secureOptions = ['ssl' => 'SSL（常用 465）', 'tls' => 'STARTTLS（常用 58
 $storage = $storage ?? ['driver' => 'local', 'prefix' => '', 'providers' => [], 'has_curl' => function_exists('curl_init')];
 $storageDriver = (string) ($storage['driver'] ?? 'local');
 $storageProviders = (array) ($storage['providers'] ?? []);
+$siteName = (string) ($siteName ?? 'Pixora');
+$values = array_merge([
+    'site_name' => $siteName,
+    'site_url' => '',
+    'max_upload_mb' => 10,
+    'allowed_formats' => [],
+    'thumb_edge' => 640,
+    'allow_registration' => false,
+    'allow_user_upload' => false,
+    'allow_password_login' => true,
+    'allow_email_login' => false,
+    'allow_github_login' => false,
+    'github_client_id' => '',
+    'smtp_host' => '',
+    'smtp_port' => 465,
+    'smtp_secure' => 'ssl',
+    'smtp_username' => '',
+    'smtp_from_email' => '',
+    'smtp_from_name' => '',
+    'update_use_mirror' => false,
+    'update_mirror_url' => '',
+], is_array($values ?? null) ? $values : []);
 ?>
 <nav class="settings-tabs" aria-label="设置分区">
     <a href="#site">站点</a>
@@ -150,7 +172,7 @@ $storageProviders = (array) ($storage['providers'] ?? []);
                         continue;
                     }
                     $meta = (array) ($provider['meta'] ?? []);
-                    $values = (array) ($provider['values'] ?? []);
+                    $providerValues = (array) ($provider['values'] ?? []);
                     $hasSecrets = (array) ($provider['has_secrets'] ?? []);
                     $fields = (array) ($meta['fields'] ?? []);
                     ?>
@@ -168,7 +190,7 @@ $storageProviders = (array) ($storage['providers'] ?? []);
                                 $fieldName = (string) $fieldName;
                                 $type = (string) ($field['type'] ?? 'text');
                                 $inputName = 'storage_' . $providerId . '_' . $fieldName;
-                                $value = (string) ($values[$fieldName] ?? '');
+                                $value = (string) ($providerValues[$fieldName] ?? '');
                                 $fieldLabel = (string) ($field['label'] ?? $fieldName);
                                 $help = (string) ($field['help'] ?? '');
                                 ?>

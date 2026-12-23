@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Pixora\Controllers;
 
+use Pixora\AdminTheme;
 use Pixora\Auth;
 use Pixora\BackupService;
 use Pixora\Csrf;
@@ -46,6 +47,7 @@ final class SettingsController
 
         $system = [
             ['label' => '当前版本', 'value' => 'v' . PIXORA_VERSION],
+            ['label' => '后台主题', 'value' => AdminTheme::label(AdminTheme::current()) . ' · ' . AdminTheme::sidebarStyleLabel(AdminTheme::sidebarStyle())],
             ['label' => 'PHP 版本', 'value' => PHP_VERSION],
             ['label' => 'SQLite 版本', 'value' => (string) Database::value('SELECT sqlite_version()')],
             ['label' => 'GD 图像库', 'value' => (string) ($gd['GD Version'] ?? '未知')],
@@ -64,7 +66,7 @@ final class SettingsController
             'pageTitle' => '设置 · ' . $siteName,
             'activeNav' => 'settings',
             'topbarTitle' => '设置',
-            'topbarSubtitle' => '管理站点、上传规则、云存储、用户权限、登录方式、版本更新、备份与 API 令牌。',
+            'topbarSubtitle' => '管理站点、后台外观、上传规则、云存储、用户权限、登录方式、版本更新、备份与 API 令牌。',
             'topbarAction' => null,
             'user' => $admin,
             'stats' => $stats,
@@ -90,7 +92,11 @@ final class SettingsController
                 'smtp_from_name' => (string) setting('smtp_from_name', ''),
                 'update_use_mirror' => UpdateService::mirrorEnabled(),
                 'update_mirror_url' => UpdateService::mirrorBaseUrl(),
+                'admin_theme' => AdminTheme::current(),
+                'admin_sidebar_style' => AdminTheme::sidebarStyle(),
             ],
+            'adminThemes' => AdminTheme::all(),
+            'sidebarStyles' => AdminTheme::sidebarStyles(),
             'hasGithubSecret' => $githubSecretSaved,
             'hasSmtpPassword' => $smtpPasswordSaved,
             'githubCallbackUrl' => GitHub::callbackUrl(),
@@ -132,6 +138,9 @@ final class SettingsController
         switch ($action) {
             case 'site':
                 $this->updateSite();
+                break;
+            case 'appearance':
+                $this->updateAppearance();
                 break;
             case 'upload':
                 $this->updateUpload();
@@ -186,6 +195,29 @@ final class SettingsController
         Settings::setMany(['site_name' => $name, 'site_url' => $url]);
         flash('success', '站点信息已保存。');
         $this->redirectSettings('site');
+    }
+
+    private function updateAppearance(): void
+    {
+        $theme = (string) ($_POST['admin_theme'] ?? '');
+        if (!AdminTheme::exists($theme)) {
+            flash('error', '请选择有效的后台主题。');
+            $this->redirectSettings('appearance');
+        }
+        $sidebarStyle = (string) ($_POST['admin_sidebar_style'] ?? '');
+        if ($sidebarStyle === '') {
+            $sidebarStyle = AdminTheme::sidebarStyle();
+        }
+        if (!AdminTheme::sidebarStyleExists($sidebarStyle)) {
+            flash('error', '请选择有效的侧栏样式。');
+            $this->redirectSettings('appearance');
+        }
+        Settings::setMany([
+            'admin_theme' => $theme,
+            'admin_sidebar_style' => $sidebarStyle,
+        ]);
+        flash('success', '后台外观已保存：' . AdminTheme::label($theme) . '，侧栏样式为「' . AdminTheme::sidebarStyleLabel($sidebarStyle) . '」。');
+        $this->redirectSettings('appearance');
     }
 
     private function updateUpload(): void

@@ -9,6 +9,8 @@ $storage = $storage ?? ['driver' => 'local', 'prefix' => '', 'providers' => [], 
 $storageDriver = (string) ($storage['driver'] ?? 'local');
 $storageProviders = (array) ($storage['providers'] ?? []);
 $siteName = (string) ($siteName ?? 'Pixora');
+$adminThemes = is_array($adminThemes ?? null) ? $adminThemes : [];
+$sidebarStyles = is_array($sidebarStyles ?? null) ? $sidebarStyles : [];
 $values = array_merge([
     'site_name' => $siteName,
     'site_url' => '',
@@ -29,10 +31,15 @@ $values = array_merge([
     'smtp_from_name' => '',
     'update_use_mirror' => false,
     'update_mirror_url' => '',
+    'admin_theme' => 'ink',
+    'admin_sidebar_style' => 'floating',
 ], is_array($values ?? null) ? $values : []);
+$adminTheme = (string) ($values['admin_theme'] ?? 'ink');
+$adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
 ?>
 <nav class="settings-tabs" aria-label="设置分区">
     <a href="#site">站点</a>
+    <a href="#appearance">后台外观</a>
     <a href="#upload-rules">上传</a>
     <a href="#storage">云存储</a>
     <a href="#access">用户与访问</a>
@@ -71,6 +78,91 @@ $values = array_merge([
                     <button type="submit" class="btn btn-primary">保存站点信息</button>
                 </div>
             </form>
+        </section>
+
+        <section class="panel" id="appearance">
+            <header class="panel-head">
+                <span class="panel-icon"><?= icon('palette') ?></span>
+                <div>
+                    <h2>后台外观</h2>
+                    <p>选择后台管理界面与左侧栏的配色主题和侧栏样式。这些设置只影响管理台，不会改变登录页、个人空间和图片页面。</p>
+                </div>
+            </header>
+            <?php if ($adminThemes === []): ?>
+                <div class="callout callout-warn callout-inline"><?= icon('alert') ?><span>未加载到可用的后台主题。</span></div>
+            <?php else: ?>
+                <form method="post" action="<?= e($actionUrl) ?>" class="form-stack">
+                    <?= \Pixora\Csrf::field() ?>
+                    <input type="hidden" name="action" value="appearance">
+                    <div class="theme-grid" role="radiogroup" aria-label="后台主题">
+                        <?php foreach ($adminThemes as $themeId => $theme): ?>
+                            <?php
+                            $themeId = (string) $themeId;
+                            $selected = $adminTheme === $themeId;
+                            $themeMode = (string) ($theme['mode'] ?? 'light');
+                            $preview = (array) ($theme['preview'] ?? []);
+                            ?>
+                            <label class="theme-option<?= $selected ? ' is-selected' : '' ?>" data-admin-theme-card style="--swatch-bg: <?= e((string) ($preview['bg'] ?? '#edf1f6')) ?>; --swatch-panel: <?= e((string) ($preview['panel'] ?? '#ffffff')) ?>; --swatch-side: <?= e((string) ($preview['sidebar'] ?? '#1b2940')) ?>; --swatch-accent: <?= e((string) ($preview['accent'] ?? '#2f55e8')) ?>;">
+                                <input type="radio" name="admin_theme" value="<?= e($themeId) ?>" data-admin-theme-option data-theme-mode="<?= e($themeMode) ?>"<?= $selected ? ' checked' : '' ?>>
+                                <span class="theme-preview" aria-hidden="true">
+                                    <span class="theme-preview-side">
+                                        <i class="theme-preview-logo"></i>
+                                        <i class="theme-preview-nav is-active"></i>
+                                        <i class="theme-preview-nav"></i>
+                                        <i class="theme-preview-nav"></i>
+                                        <i class="theme-preview-card"></i>
+                                    </span>
+                                    <span class="theme-preview-main">
+                                        <i class="theme-preview-title"></i>
+                                        <i class="theme-preview-panel theme-preview-panel-wide"></i>
+                                        <span class="theme-preview-row">
+                                            <i class="theme-preview-panel"></i>
+                                            <i class="theme-preview-panel"></i>
+                                        </span>
+                                    </span>
+                                </span>
+                                <span class="theme-option-body">
+                                    <span class="theme-option-head">
+                                        <strong><?= e((string) ($theme['label'] ?? $themeId)) ?></strong>
+                                        <em><?= $themeMode === 'dark' ? '深色' : '浅色' ?></em>
+                                    </span>
+                                    <span><?= e((string) ($theme['description'] ?? '')) ?></span>
+                                </span>
+                                <span class="theme-option-check" aria-hidden="true"><?= icon('check') ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if ($sidebarStyles !== []): ?>
+                        <div class="sidebar-style-section">
+                            <div class="sidebar-style-head">
+                                <strong>侧栏样式</strong>
+                                <span>选择左侧栏贴靠页面边缘，或以圆角卡片悬浮显示；默认使用圆角悬浮。</span>
+                            </div>
+                            <div class="sidebar-style-grid" role="radiogroup" aria-label="侧栏样式">
+                                <?php foreach ($sidebarStyles as $styleId => $style): ?>
+                                    <?php
+                                    $styleId = (string) $styleId;
+                                    $styleSelected = $adminSidebarStyle === $styleId;
+                                    ?>
+                                    <label class="sidebar-style-option<?= $styleSelected ? ' is-selected' : '' ?>" data-admin-sidebar-style-card>
+                                        <input type="radio" name="admin_sidebar_style" value="<?= e($styleId) ?>" data-admin-sidebar-style-option<?= $styleSelected ? ' checked' : '' ?>>
+                                        <span class="sidebar-style-preview is-<?= e($styleId) ?>" aria-hidden="true"><i></i></span>
+                                        <span class="sidebar-style-copy">
+                                            <strong><?= e((string) ($style['label'] ?? $styleId)) ?></strong>
+                                            <span><?= e((string) ($style['description'] ?? '')) ?></span>
+                                        </span>
+                                        <span class="sidebar-style-check" aria-hidden="true"><?= icon('check') ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary"><?= icon('palette') ?>保存外观设置</button>
+                        <span class="form-actions-note">保存后立即生效；主题与侧栏样式仅作用于后台管理台。</span>
+                    </div>
+                </form>
+            <?php endif; ?>
         </section>
 
         <section class="panel" id="upload-rules">

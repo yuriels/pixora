@@ -31,6 +31,8 @@ final class Settings
         'update_mirror_url' => '',
         'storage_driver' => 'local',
         'storage_prefix' => '',
+        'admin_theme' => 'ink',
+        'admin_sidebar_style' => 'floating',
     ];
 
     public static function all(): array

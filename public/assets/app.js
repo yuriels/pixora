@@ -211,6 +211,50 @@
         syncStorageProfiles();
     }
 
+    // 设置页：选择后台主题时更新卡片状态并即时预览。
+    var adminThemeOptions = document.querySelectorAll('[data-admin-theme-option]');
+    if (adminThemeOptions.length) {
+        var syncAdminThemes = function (preview) {
+            var selected = document.querySelector('[data-admin-theme-option]:checked');
+            document.querySelectorAll('[data-admin-theme-card]').forEach(function (card) {
+                var input = card.querySelector('[data-admin-theme-option]');
+                card.classList.toggle('is-selected', !!(input && input.checked));
+            });
+            if (preview && selected) {
+                root.dataset.adminTheme = selected.value;
+                var mode = selected.getAttribute('data-theme-mode');
+                root.dataset.theme = mode === 'dark' ? 'dark' : 'light';
+            }
+        };
+        adminThemeOptions.forEach(function (option) {
+            option.addEventListener('change', function () {
+                syncAdminThemes(true);
+            });
+        });
+        syncAdminThemes(true);
+    }
+
+    // 设置页：切换侧栏样式时更新选项卡片并即时预览。
+    var adminSidebarOptions = document.querySelectorAll('[data-admin-sidebar-style-option]');
+    if (adminSidebarOptions.length) {
+        var syncAdminSidebarStyles = function (preview) {
+            var selected = document.querySelector('[data-admin-sidebar-style-option]:checked');
+            document.querySelectorAll('[data-admin-sidebar-style-card]').forEach(function (card) {
+                var input = card.querySelector('[data-admin-sidebar-style-option]');
+                card.classList.toggle('is-selected', !!(input && input.checked));
+            });
+            if (preview && selected) {
+                root.dataset.sidebarStyle = selected.value;
+            }
+        };
+        adminSidebarOptions.forEach(function (option) {
+            option.addEventListener('change', function () {
+                syncAdminSidebarStyles(true);
+            });
+        });
+        syncAdminSidebarStyles(true);
+    }
+
     // 上传或删除后刷新侧栏里的图片数量与存储占用。
     UI.refreshStats = function () {
         var cfg = window.PIXORA || {};

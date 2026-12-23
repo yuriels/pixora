@@ -11,6 +11,8 @@ $updateNotice = \Pixora\UpdateService::cachedPeek();
 $hasUpdateNotice = is_array($updateNotice) && !empty($updateNotice['has_update']);
 $jsConfig = array_merge([
     'csrf' => \Pixora\Csrf::token(),
+    'adminTheme' => \Pixora\AdminTheme::current(),
+    'adminSidebarStyle' => \Pixora\AdminTheme::sidebarStyle(),
     'routes' => [
         'app' => route_url('/app'),
         'library' => route_url('/app/library'),
@@ -34,11 +36,15 @@ $navItems = [
     ['key' => 'users', 'label' => '用户', 'href' => route_url('/app/users'), 'icon' => 'users', 'count' => $navUserCount],
     ['key' => 'settings', 'label' => '设置', 'href' => route_url('/app/settings'), 'icon' => 'settings'],
 ];
+$adminThemeId = \Pixora\AdminTheme::current();
+$adminThemeMeta = \Pixora\AdminTheme::meta($adminThemeId);
+$adminThemeMode = (string) ($adminThemeMeta['mode'] ?? 'light');
+$adminSidebarStyle = \Pixora\AdminTheme::sidebarStyle();
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="<?= e($adminThemeMode) ?>" data-admin-theme="<?= e($adminThemeId) ?>" data-sidebar-style="<?= e($adminSidebarStyle) ?>">
 <head>
-    <?= partial('partials/head', ['pageTitle' => $pageTitle ?? $siteName, 'metaDescription' => 'Pixora 自托管图床管理台']) ?>
+    <?= partial('partials/head', ['pageTitle' => $pageTitle ?? $siteName, 'metaDescription' => 'Pixora 自托管图床管理台', 'themeLocked' => true, 'themeMode' => $adminThemeMode, 'themeColor' => (string) ($adminThemeMeta['browser_color'] ?? '#1b2940')]) ?>
 </head>
 <body class="app-body">
 <?= partial('partials/icons') ?>
@@ -83,10 +89,7 @@ $navItems = [
                 <?= avatar_html($user) ?>
                 <span class="account-name" title="<?= e($user['username'] ?? '') ?>"><?= e($user['username'] ?? '') ?></span>
                 <div class="account-actions">
-                    <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">
-                        <span class="theme-icon-sun"><?= icon('sun') ?></span>
-                        <span class="theme-icon-moon"><?= icon('moon') ?></span>
-                    </button>
+                    <a class="icon-btn" href="<?= e(route_url('/app/settings')) ?>#appearance" aria-label="后台主题" title="后台主题"><?= icon('palette') ?></a>
                     <a class="icon-btn" href="<?= e(route_url('/u/account')) ?>" aria-label="账号中心" title="账号中心"><?= icon('user') ?></a>
                     <form method="post" action="<?= e(route_url('/logout')) ?>" class="logout-form">
                         <?= \Pixora\Csrf::field() ?>

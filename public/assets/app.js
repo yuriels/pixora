@@ -255,6 +255,42 @@
         syncAdminSidebarStyles(true);
     }
 
+    // 设置页：选择侧栏配色时更新选项卡片并即时预览。
+    var adminSidebarColorOptions = document.querySelectorAll('[data-admin-sidebar-color-option]');
+    if (adminSidebarColorOptions.length) {
+        var syncAdminSidebarColors = function (preview) {
+            var selected = document.querySelector('[data-admin-sidebar-color-option]:checked');
+            document.querySelectorAll('[data-admin-sidebar-color-card]').forEach(function (card) {
+                var input = card.querySelector('[data-admin-sidebar-color-option]');
+                card.classList.toggle('is-selected', !!(input && input.checked));
+            });
+            if (preview && selected) {
+                root.dataset.sidebarColor = selected.value;
+            }
+        };
+        adminSidebarColorOptions.forEach(function (option) {
+            option.addEventListener('change', function () {
+                syncAdminSidebarColors(true);
+            });
+        });
+        syncAdminSidebarColors(true);
+    }
+
+    // 设置页：选择更新源模式时更新选项卡片状态。
+    var updateModeOptions = document.querySelectorAll('[data-update-mode-option]');
+    if (updateModeOptions.length) {
+        var syncUpdateModes = function () {
+            document.querySelectorAll('[data-update-mode-card]').forEach(function (card) {
+                var input = card.querySelector('[data-update-mode-option]');
+                card.classList.toggle('is-selected', !!(input && input.checked));
+            });
+        };
+        updateModeOptions.forEach(function (option) {
+            option.addEventListener('change', syncUpdateModes);
+        });
+        syncUpdateModes();
+    }
+
     // 上传或删除后刷新侧栏里的图片数量与存储占用。
     UI.refreshStats = function () {
         var cfg = window.PIXORA || {};

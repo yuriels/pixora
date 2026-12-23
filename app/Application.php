@@ -117,6 +117,14 @@ final class Application
             (new OAuthController())->githubCallback();
             return;
         }
+        if ($path === '/auth/iam' && $method === 'GET') {
+            (new OAuthController())->iamStart();
+            return;
+        }
+        if ($path === '/auth/iam/callback' && $method === 'GET') {
+            (new OAuthController())->iamCallback();
+            return;
+        }
 
         if ($path === '/logout' && $method === 'POST') {
             (new AuthController())->logout();

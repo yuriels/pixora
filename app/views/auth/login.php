@@ -1,10 +1,20 @@
 <?php
-$methods = $methods ?? ['password' => true, 'email' => false, 'github' => false];
+$methods = $methods ?? ['password' => true, 'email' => false, 'github' => false, 'iam' => false];
 $initialMethod = $initialMethod ?? (!empty($methods['password']) ? 'password' : (!empty($methods['email']) ? 'email' : ''));
 $prefill = $prefill ?? ['username' => '', 'email' => ''];
 $tabbed = !empty($methods['password']) && !empty($methods['email']);
 $hasCredentialForm = !empty($methods['password']) || !empty($methods['email']);
+$hasSocialLogin = !empty($methods['github']) || !empty($methods['iam']);
 $showSwitch = !empty($registerEnabled);
+if ($hasCredentialForm) {
+    $leadText = '使用已注册的账号登录，或选择其他登录方式。';
+} elseif (!empty($methods['github']) && !empty($methods['iam'])) {
+    $leadText = '使用已绑定的 GitHub 或 IAM 账号继续。';
+} elseif (!empty($methods['github'])) {
+    $leadText = '使用已绑定的 GitHub 账号继续。';
+} else {
+    $leadText = '使用已绑定的 IAM 账号继续。';
+}
 ?>
 <div class="entry-shell">
     <?= partial('auth/partials/showcase') ?>
@@ -21,7 +31,7 @@ $showSwitch = !empty($registerEnabled);
         <div class="entry-card">
             <p class="entry-kicker entry-kicker-sm"><i></i> 欢迎回来</p>
             <h2 class="entry-title">登录你的 <?= e($siteName) ?> 账号</h2>
-            <p class="entry-lead-sm"><?= $hasCredentialForm ? '使用已注册的账号登录，或选择其他登录方式。' : '使用已绑定的 GitHub 账号继续。' ?></p>
+            <p class="entry-lead-sm"><?= e($leadText) ?></p>
 
             <div class="flash-stack entry-flashes" aria-live="polite">
                 <?= partial('partials/flashes') ?>
@@ -95,13 +105,24 @@ $showSwitch = !empty($registerEnabled);
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($methods['github'])): ?>
+            <?php if ($hasSocialLogin): ?>
                 <?php if ($hasCredentialForm): ?><div class="entry-divider"><span>或使用其他方式</span></div><?php endif; ?>
-                <a class="entry-github" href="<?= e($githubUrl) ?>">
-                    <?= github_icon() ?>
-                    <span><?= !empty($registerEnabled) ? '使用 GitHub 登录 / 注册' : '使用 GitHub 登录' ?></span>
-                    <?= icon('arrow-up-right') ?>
-                </a>
+                <div class="entry-social-list">
+                    <?php if (!empty($methods['github'])): ?>
+                        <a class="entry-github" href="<?= e($githubUrl) ?>">
+                            <?= github_icon() ?>
+                            <span><?= !empty($registerEnabled) ? '使用 GitHub 登录 / 注册' : '使用 GitHub 登录' ?></span>
+                            <?= icon('arrow-up-right') ?>
+                        </a>
+                    <?php endif; ?>
+                    <?php if (!empty($methods['iam'])): ?>
+                        <a class="entry-github entry-iam" href="<?= e($iamUrl) ?>">
+                            <span class="entry-iam-mark"><?= icon('shield') ?></span>
+                            <span><?= !empty($registerEnabled) ? '使用 IAM 登录 / 注册' : '使用 IAM 登录' ?></span>
+                            <?= icon('arrow-up-right') ?>
+                        </a>
+                    <?php endif; ?>
+                </div>
             <?php endif; ?>
 
             <?php if ($showSwitch): ?>

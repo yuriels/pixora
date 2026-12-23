@@ -7,7 +7,7 @@ use PDO;
 
 final class Schema
 {
-    public const VERSION = 5;
+    public const VERSION = 6;
 
     public static function migrate(PDO $pdo): void
     {
@@ -27,6 +27,9 @@ final class Schema
                 password_set INTEGER NOT NULL DEFAULT 1,
                 github_id TEXT,
                 github_login TEXT,
+                iam_id TEXT,
+                iam_issuer TEXT,
+                iam_login TEXT,
                 avatar TEXT,
                 last_login_at TEXT,
                 created_at TEXT NOT NULL
@@ -91,6 +94,9 @@ final class Schema
         self::ensureColumn($pdo, 'users', 'password_set', 'INTEGER NOT NULL DEFAULT 1');
         self::ensureColumn($pdo, 'users', 'github_id', 'TEXT');
         self::ensureColumn($pdo, 'users', 'github_login', 'TEXT');
+        self::ensureColumn($pdo, 'users', 'iam_id', 'TEXT');
+        self::ensureColumn($pdo, 'users', 'iam_issuer', 'TEXT');
+        self::ensureColumn($pdo, 'users', 'iam_login', 'TEXT');
         self::ensureColumn($pdo, 'users', 'avatar', 'TEXT');
         self::ensureColumn($pdo, 'users', 'last_login_at', 'TEXT');
 
@@ -105,6 +111,7 @@ final class Schema
             "CREATE INDEX IF NOT EXISTS idx_images_user ON images (user_id, created_at DESC, id DESC)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_github ON users (github_id)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_iam ON users (iam_issuer, iam_id)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_nocase ON users (username COLLATE NOCASE)",
             "CREATE INDEX IF NOT EXISTS idx_email_codes ON email_codes (email, purpose, id DESC)",
         ];

@@ -7,6 +7,7 @@ final class AdminTheme
 {
     public const DEFAULT = 'ink';
     public const SIDEBAR_DEFAULT = 'floating';
+    public const SIDEBAR_COLOR_DEFAULT = 'auto';
 
     private const SIDEBAR_STYLES = [
         'floating' => [
@@ -16,6 +17,54 @@ final class AdminTheme
         'flush' => [
             'label' => '直角贴边',
             'description' => '侧栏贴紧页面边缘，保持紧凑的直角布局。',
+        ],
+    ];
+
+    private const SIDEBAR_COLORS = [
+        'auto' => [
+            'label' => '跟随主题',
+            'description' => '使用当前后台主题自带的侧栏配色。',
+            'preview' => ['from' => '#4d6dff', 'to' => '#1b2940'],
+        ],
+        'indigo' => [
+            'label' => '靛蓝',
+            'description' => '深海军蓝与钴蓝渐变，经典冷调。',
+            'preview' => ['from' => '#4d6dff', 'to' => '#1b2940'],
+        ],
+        'ocean' => [
+            'label' => '海蓝',
+            'description' => '深海蓝与天青色的清爽组合。',
+            'preview' => ['from' => '#2aa4e8', 'to' => '#102a3c'],
+        ],
+        'teal' => [
+            'label' => '松石',
+            'description' => '深青绿底色与松石色高光。',
+            'preview' => ['from' => '#2dd4bf', 'to' => '#0f2b2b'],
+        ],
+        'forest' => [
+            'label' => '松林',
+            'description' => '深林绿与柔和草绿渐变。',
+            'preview' => ['from' => '#4ade80', 'to' => '#132b1e'],
+        ],
+        'plum' => [
+            'label' => '暮紫',
+            'description' => '深紫灰与柔雾紫的安静氛围。',
+            'preview' => ['from' => '#b18cff', 'to' => '#261b3d'],
+        ],
+        'rose' => [
+            'label' => '绯红',
+            'description' => '深酒红底色与玫瑰色高光。',
+            'preview' => ['from' => '#fb7185', 'to' => '#331b2a'],
+        ],
+        'amber' => [
+            'label' => '琥珀',
+            'description' => '暖棕底色与琥珀橙光感。',
+            'preview' => ['from' => '#f59e0b', 'to' => '#2e2318'],
+        ],
+        'graphite' => [
+            'label' => '石墨',
+            'description' => '中性蓝灰与石墨色，低调耐看。',
+            'preview' => ['from' => '#94a3b8', 'to' => '#232a36'],
         ],
     ];
 
@@ -127,5 +176,30 @@ final class AdminTheme
             $styles[$id] = $meta;
         }
         return $styles;
+    }
+
+    public static function sidebarColor(): string
+    {
+        $value = (string) setting('admin_sidebar_color', self::SIDEBAR_COLOR_DEFAULT);
+        return self::sidebarColorExists($value) ? $value : self::SIDEBAR_COLOR_DEFAULT;
+    }
+
+    public static function sidebarColorExists(string $id): bool
+    {
+        return isset(self::SIDEBAR_COLORS[$id]);
+    }
+
+    public static function sidebarColorLabel(string $id): string
+    {
+        return (string) (self::SIDEBAR_COLORS[$id]['label'] ?? self::SIDEBAR_COLORS[self::SIDEBAR_COLOR_DEFAULT]['label']);
+    }
+
+    public static function sidebarColors(): array
+    {
+        $colors = [];
+        foreach (self::SIDEBAR_COLORS as $id => $meta) {
+            $colors[$id] = $meta;
+        }
+        return $colors;
     }
 }

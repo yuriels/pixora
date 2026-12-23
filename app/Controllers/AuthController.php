@@ -7,6 +7,7 @@ use Pixora\Auth;
 use Pixora\Csrf;
 use Pixora\Database;
 use Pixora\GitHub;
+use Pixora\Iam;
 use Pixora\Mailer;
 use Pixora\RateLimiter;
 use Pixora\Settings;
@@ -306,17 +307,18 @@ final class AuthController
     }
 
     /**
-     * @return array{password:bool,email:bool,github:bool}
+     * @return array{password:bool,email:bool,github:bool,iam:bool}
      */
     public static function methods(): array
     {
         $password = setting_on('allow_password_login', true);
         $email = setting_on('allow_email_login') && Mailer::configured();
         $github = GitHub::enabled();
-        if (!$password && !$email && !$github) {
+        $iam = Iam::enabled();
+        if (!$password && !$email && !$github && !$iam) {
             $password = true;
         }
-        return ['password' => $password, 'email' => $email, 'github' => $github];
+        return ['password' => $password, 'email' => $email, 'github' => $github, 'iam' => $iam];
     }
 
     private function entryBase(string $title): array
@@ -331,9 +333,11 @@ final class AuthController
             'allowRegistration' => $allowRegistration,
             'githubEnabled' => $methods['github'],
             'githubUrl' => route_url('/auth/github'),
+            'iamEnabled' => $methods['iam'],
+            'iamUrl' => route_url('/auth/iam'),
             'loginUrl' => route_url('/login'),
             'registerUrl' => route_url('/register'),
-            'registerEnabled' => $allowRegistration && ($methods['password'] || $methods['github']),
+            'registerEnabled' => $allowRegistration && ($methods['password'] || $methods['github'] || $methods['iam']),
             'pageScript' => 'auth.js',
         ];
     }

@@ -90,6 +90,8 @@ final class UserController
             'githubEnabled' => GitHub::enabled(),
             'githubLoginEnabled' => setting_on('allow_github_login'),
             'bindUrl' => route_url('/auth/github', ['bind' => 1]),
+            'iamLoginEnabled' => setting_on('allow_iam_login'),
+            'bindIamUrl' => route_url('/auth/iam', ['bind' => 1]),
             'minPasswordLength' => $isAdmin ? 10 : 8,
             'avatarMaxMb' => AvatarService::maxMb(),
             'pageScript' => null,
@@ -215,6 +217,20 @@ final class UserController
                 }
                 Database::run('UPDATE users SET github_id = NULL, github_login = NULL WHERE id = ?', [$userId]);
                 flash('success', '已解除 GitHub 绑定。');
+                redirect(route_url('/u/account'));
+
+            case 'unlink_iam':
+                $row = Database::fetch('SELECT password_set FROM users WHERE id = ?', [$userId]);
+                if ($row === null) {
+                    flash('error', '账号不存在。');
+                    redirect(route_url('/u/account'));
+                }
+                if ((int) ($row['password_set'] ?? 1) !== 1) {
+                    flash('error', '请先设置登录密码，再解除 IAM 绑定，避免无法登录。');
+                    redirect(route_url('/u/account'));
+                }
+                Database::run('UPDATE users SET iam_issuer = NULL, iam_id = NULL, iam_login = NULL WHERE id = ?', [$userId]);
+                flash('success', '已解除 IAM 绑定。');
                 redirect(route_url('/u/account'));
 
             default:

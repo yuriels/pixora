@@ -20,6 +20,10 @@ final class Settings
         'allow_github_login' => '0',
         'github_client_id' => '',
         'github_client_secret' => '',
+        'allow_iam_login' => '0',
+        'iam_issuer' => '',
+        'iam_client_id' => '',
+        'iam_client_secret' => '',
         'smtp_host' => '',
         'smtp_port' => '465',
         'smtp_secure' => 'ssl',
@@ -29,10 +33,12 @@ final class Settings
         'smtp_from_name' => '',
         'update_use_mirror' => '0',
         'update_mirror_url' => '',
+        'update_source_mode' => 'auto',
         'storage_driver' => 'local',
         'storage_prefix' => '',
         'admin_theme' => 'ink',
         'admin_sidebar_style' => 'floating',
+        'admin_sidebar_color' => 'auto',
     ];
 
     public static function all(): array

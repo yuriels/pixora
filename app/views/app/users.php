@@ -55,9 +55,16 @@ $actionUrl = route_url('/app/users/action');
                         $isAdminRow = ($row['role'] ?? '') === \Pixora\Auth::ROLE_ADMIN;
                         $isActive = ($row['status'] ?? 'active') === 'active';
                         $initial = mb_strtoupper(mb_substr((string) $row['username'], 0, 1, 'UTF-8'), 'UTF-8');
+                        $sourceParts = [];
+                        if (!empty($row['github_login'])) {
+                            $sourceParts[] = 'GitHub @' . $row['github_login'];
+                        }
+                        if (!empty($row['iam_login'])) {
+                            $sourceParts[] = 'IAM ' . $row['iam_login'];
+                        }
                         $sourceNote = $isAdminRow
                             ? '安装时创建'
-                            : (!empty($row['github_login']) ? 'GitHub @' . $row['github_login'] : '账号密码');
+                            : ($sourceParts !== [] ? implode(' · ', $sourceParts) : '账号密码');
                         if (!$isAdminRow && (int) ($row['password_set'] ?? 1) !== 1) {
                             $sourceNote .= ' · 未设置密码';
                         }

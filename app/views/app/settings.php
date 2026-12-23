@@ -11,6 +11,13 @@ $storageProviders = (array) ($storage['providers'] ?? []);
 $siteName = (string) ($siteName ?? 'Pixora');
 $adminThemes = is_array($adminThemes ?? null) ? $adminThemes : [];
 $sidebarStyles = is_array($sidebarStyles ?? null) ? $sidebarStyles : [];
+$sidebarColors = is_array($sidebarColors ?? null) ? $sidebarColors : [];
+$updateSourceModes = is_array($updateSourceModes ?? null) && $updateSourceModes !== []
+    ? $updateSourceModes
+    : \Pixora\UpdateService::sourceModes();
+$updateSourceSummary = (string) ($updateSourceSummary ?? \Pixora\UpdateService::sourceModeSummary());
+$iamCallbackUrl = (string) ($iamCallbackUrl ?? \Pixora\Iam::callbackUrl());
+$hasIamSecret = !empty($hasIamSecret);
 $values = array_merge([
     'site_name' => $siteName,
     'site_url' => '',
@@ -23,6 +30,9 @@ $values = array_merge([
     'allow_email_login' => false,
     'allow_github_login' => false,
     'github_client_id' => '',
+    'allow_iam_login' => false,
+    'iam_issuer' => '',
+    'iam_client_id' => '',
     'smtp_host' => '',
     'smtp_port' => 465,
     'smtp_secure' => 'ssl',
@@ -31,11 +41,14 @@ $values = array_merge([
     'smtp_from_name' => '',
     'update_use_mirror' => false,
     'update_mirror_url' => '',
+    'update_source_mode' => 'auto',
     'admin_theme' => 'ink',
     'admin_sidebar_style' => 'floating',
+    'admin_sidebar_color' => 'auto',
 ], is_array($values ?? null) ? $values : []);
 $adminTheme = (string) ($values['admin_theme'] ?? 'ink');
 $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
+$adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'auto');
 ?>
 <nav class="settings-tabs" aria-label="设置分区">
     <a href="#site">站点</a>
@@ -85,7 +98,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                 <span class="panel-icon"><?= icon('palette') ?></span>
                 <div>
                     <h2>后台外观</h2>
-                    <p>选择后台管理界面与左侧栏的配色主题和侧栏样式。这些设置只影响管理台，不会改变登录页、个人空间和图片页面。</p>
+                    <p>选择后台管理界面主题、左侧栏样式与侧栏配色。这些设置只影响管理台，不会改变登录页、个人空间和图片页面。</p>
                 </div>
             </header>
             <?php if ($adminThemes === []): ?>
@@ -157,9 +170,32 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                             </div>
                         </div>
                     <?php endif; ?>
+                    <?php if ($sidebarColors !== []): ?>
+                        <div class="sidebar-color-section">
+                            <div class="sidebar-style-head">
+                                <strong>侧栏配色</strong>
+                                <span>给左侧栏单独选择配色，默认跟随当前后台主题；也可以固定为其他颜色。</span>
+                            </div>
+                            <div class="sidebar-color-grid" role="radiogroup" aria-label="侧栏配色">
+                                <?php foreach ($sidebarColors as $colorId => $color): ?>
+                                    <?php
+                                    $colorId = (string) $colorId;
+                                    $colorSelected = $adminSidebarColor === $colorId;
+                                    $colorPreview = (array) ($color['preview'] ?? []);
+                                    ?>
+                                    <label class="sidebar-color-option<?= $colorSelected ? ' is-selected' : '' ?>" data-admin-sidebar-color-card title="<?= e((string) ($color['description'] ?? '')) ?>">
+                                        <input type="radio" name="admin_sidebar_color" value="<?= e($colorId) ?>" data-admin-sidebar-color-option<?= $colorSelected ? ' checked' : '' ?>>
+                                        <span class="sidebar-color-swatch" style="--swatch-from: <?= e((string) ($colorPreview['from'] ?? '#4d6dff')) ?>; --swatch-to: <?= e((string) ($colorPreview['to'] ?? '#1b2940')) ?>;" aria-hidden="true"><i></i></span>
+                                        <span class="sidebar-color-name"><?= e((string) ($color['label'] ?? $colorId)) ?></span>
+                                        <span class="sidebar-color-check" aria-hidden="true"><?= icon('check') ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary"><?= icon('palette') ?>保存外观设置</button>
-                        <span class="form-actions-note">保存后立即生效；主题与侧栏样式仅作用于后台管理台。</span>
+                        <span class="form-actions-note">保存后立即生效；主题、侧栏样式与配色仅作用于后台管理台。</span>
                     </div>
                 </form>
             <?php endif; ?>
@@ -392,7 +428,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                 <span class="panel-icon"><?= icon('shield') ?></span>
                 <div>
                     <h2>登录方式</h2>
-                    <p>分别开启或关闭账号密码、邮箱验证码与 GitHub 登录，并配置对应的邮件和 OAuth 参数。至少保留一种登录方式。</p>
+                    <p>分别开启或关闭账号密码、邮箱验证码、GitHub 与 IAM 登录，并配置对应的邮件和 OAuth / OIDC 参数。至少保留一种登录方式。</p>
                 </div>
             </header>
 
@@ -428,6 +464,16 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                         </span>
                         <span class="switch">
                             <input type="checkbox" name="allow_github_login" value="1"<?= $checked((bool) $values['allow_github_login']) ?>>
+                            <span class="switch-ui" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                    <label class="switch-row">
+                        <span class="switch-copy">
+                            <strong>IAM 统一身份登录</strong>
+                            <span>使用统一身份中心（IAM）/ OpenID Connect 登录；开放注册时，首次 IAM 登录会自动创建普通用户账号。需要下方的 IAM 应用配置。</span>
+                        </span>
+                        <span class="switch">
+                            <input type="checkbox" name="allow_iam_login" value="1"<?= $checked((bool) $values['allow_iam_login']) ?>>
                             <span class="switch-ui" aria-hidden="true"></span>
                         </span>
                     </label>
@@ -520,6 +566,47 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                     <?php endif; ?>
                 </div>
 
+                <div class="method-config">
+                    <div class="method-head">
+                        <span class="method-badge method-badge-iam">IAM</span>
+                        <div>
+                            <strong>统一身份中心（IAM）/ OIDC 应用</strong>
+                            <p>在 IAM 管理台的「应用接入」新建应用（推荐机密客户端），将下方回调地址原样填入回调地址列表，并授予 openid、profile、email 范围。服务地址需能访问 <code>/.well-known/openid-configuration</code>。</p>
+                        </div>
+                    </div>
+                    <div class="callback-box">
+                        <div>
+                            <span>IAM 回调地址（Redirect URI）</span>
+                            <code><?= e($iamCallbackUrl) ?></code>
+                        </div>
+                        <button type="button" class="btn btn-quiet btn-sm" data-copy-text="<?= e($iamCallbackUrl) ?>" data-copy-label="已复制回调地址"><?= icon('copy') ?>复制</button>
+                    </div>
+                    <div class="field-row">
+                        <label class="field">
+                            <span class="field-label">服务地址（Issuer URL）</span>
+                            <span class="input-wrap"><input type="url" name="iam_issuer" value="<?= e($values['iam_issuer']) ?>" placeholder="https://iam.example.com" spellcheck="false" autocomplete="off"></span>
+                            <span class="field-help">填写 IAM 站点根地址（不加末尾斜杠）；生产环境需使用 HTTPS，本机调试可使用 127.0.0.1 或 localhost。</span>
+                        </label>
+                    </div>
+                    <div class="field-row">
+                        <label class="field">
+                            <span class="field-label">Client ID</span>
+                            <span class="input-wrap"><input type="text" name="iam_client_id" value="<?= e($values['iam_client_id']) ?>" placeholder="app_xxxxxxxxxxxx" spellcheck="false" autocomplete="off"></span>
+                        </label>
+                        <label class="field">
+                            <span class="field-label">Client Secret <em>公共客户端可留空</em></span>
+                            <span class="input-wrap">
+                                <input type="password" name="iam_client_secret" value="" placeholder="<?= $hasIamSecret ? '已保存，留空则不修改' : '输入 IAM Client Secret' ?>" autocomplete="new-password">
+                                <button type="button" class="input-action" data-toggle-password aria-label="显示密码"><?= icon('eye') ?></button>
+                            </span>
+                        </label>
+                    </div>
+                    <p class="field-help">登录流程始终使用授权码 + PKCE（S256）并校验 ID Token。公共客户端可不填 Client Secret；更换服务地址后，原有 IAM 绑定不会自动迁移。</p>
+                    <?php if (!$hasCurl): ?>
+                        <div class="callout callout-warn callout-inline"><?= icon('alert') ?><span>当前 PHP 未启用 cURL 扩展，无法开启 IAM 登录。请在服务器上安装或启用 curl 后再试。</span></div>
+                    <?php endif; ?>
+                </div>
+
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary">保存登录设置</button>
                     <span class="form-actions-note">保存后立即对登录与注册页面生效。</span>
@@ -549,8 +636,8 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
         $hasUpdate = !empty($update['has_update']) && $release !== null;
         $updateReady = !empty($updateRequirements['ready']);
         $updateSources = is_array($update['sources'] ?? null) ? $update['sources'] : [];
-        $updateMirrorEnabled = !empty($values['update_use_mirror']);
         $updateMirrorUrl = (string) ($values['update_mirror_url'] ?? '');
+        $updateSourceMode = (string) ($values['update_source_mode'] ?? 'auto');
         $releaseSourceLabel = $release !== null ? (string) ($release['source_label'] ?? '') : '';
         $releaseSha = $release !== null ? (string) ($release['sha256'] ?? '') : '';
         $updateMissing = [];
@@ -573,7 +660,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                 <span class="panel-icon"><?= icon('refresh') ?></span>
                 <div>
                     <h2>版本更新</h2>
-                    <p>默认从 GitHub Releases 检测 Pixora 新版本；如你在自己的服务器上部署了 cc-origir 国内镜像并在下方填写地址启用，也会同时检测国内镜像（自动选择更高版本，版本相同时优先从国内镜像下载）。下载后校验压缩包与 SHA-256，更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
+                    <p>在下方“更新源设置”中选择检测方式：可同时检测 GitHub Releases 与你自己部署的 cc-origir 国内镜像并按优先级取源，也可只使用其中一个。下载后校验压缩包与 SHA-256，更新只覆盖程序文件，保留配置、数据库和已上传图片。</p>
                 </div>
             </header>
 
@@ -673,7 +760,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
 
             <div class="update-foot">
                 <span><?= icon('shield') ?> 更新前会自动创建完整备份；下载后校验文件大小、版本号与 SHA-256（提供时），覆盖失败时自动回滚。</span>
-                <span>检测来源：GitHub Releases<?= $updateMirrorEnabled ? ' + 国内镜像' : '（国内镜像未启用）' ?> · 自动缓存 6 小时</span>
+                <span>检测来源：<?= e($updateSourceSummary) ?> · 自动缓存 6 小时</span>
             </div>
 
             <form method="post" action="<?= e($actionUrl) ?>" class="update-source-form">
@@ -681,28 +768,32 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                 <input type="hidden" name="action" value="update_source">
                 <div class="update-source-form-head">
                     <strong><?= icon('globe') ?> 更新源设置</strong>
-                    <span>GitHub Releases 始终作为主源。国内镜像默认关闭；请先在你自己的服务器部署 cc-origir，再把该站点地址填到下方并开启，才会参与更新检测。公共镜像不由本项目提供，请只填写你自行部署并信任的地址。</span>
+                    <span>选择更新检测与下载来源。国内镜像需先在你自己的服务器部署 cc-origir 并填写下方地址；公共镜像不由本项目提供，请只填写你自行部署并信任的地址。</span>
                 </div>
-                <div class="toggle-list">
-                    <label class="switch-row">
-                        <span class="switch-copy">
-                            <strong>启用国内镜像源（需先填写你自己的 cc-origir 地址）</strong>
-                            <span>开启后同时检测 GitHub 与下方填写的国内镜像，取版本号更高者；版本相同时优先从国内镜像下载。未填写地址时不会启用。</span>
-                        </span>
-                        <span class="switch">
-                            <input type="checkbox" name="update_use_mirror" value="1"<?= $checked((bool) $updateMirrorEnabled) ?>>
-                            <span class="switch-ui" aria-hidden="true"></span>
-                        </span>
-                    </label>
+                <div class="update-mode-grid" role="radiogroup" aria-label="更新源选择">
+                    <?php foreach ($updateSourceModes as $modeId => $mode): ?>
+                        <?php
+                        $modeId = (string) $modeId;
+                        $modeSelected = $updateSourceMode === $modeId;
+                        ?>
+                        <label class="update-mode-option<?= $modeSelected ? ' is-selected' : '' ?>" data-update-mode-card>
+                            <input type="radio" name="update_source_mode" value="<?= e($modeId) ?>" data-update-mode-option<?= $modeSelected ? ' checked' : '' ?>>
+                            <span class="update-mode-copy">
+                                <strong><?= e((string) ($mode['label'] ?? $modeId)) ?></strong>
+                                <span><?= e((string) ($mode['description'] ?? '')) ?></span>
+                            </span>
+                            <span class="update-mode-check" aria-hidden="true"><?= icon('check') ?></span>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
                 <div class="update-source-fields">
                     <label class="field field-grow">
-                        <span class="field-label">国内镜像地址 <em>填写你自行部署的 cc-origir 站点地址</em></span>
+                        <span class="field-label">国内镜像地址 <em>使用国内镜像时需要填写</em></span>
                         <span class="input-wrap">
                             <?= icon('globe') ?>
                             <input type="url" name="update_mirror_url" value="<?= e($updateMirrorUrl) ?>" placeholder="https://cc.example.com" spellcheck="false">
                         </span>
-                        <span class="field-help">填写你自己部署的 cc-origir 站点根地址（如 <code>https://cc.example.com</code>），或完整的 <code>…/repos/{owner}/{repo}/releases/latest</code> 地址；开启镜像前必须填写，生产环境必须使用 HTTPS。留空并关闭开关则仅从 GitHub Releases 检测。</span>
+                        <span class="field-help">填写你自己部署的 cc-origir 站点根地址（如 <code>https://cc.example.com</code>），或完整的 <code>…/repos/{owner}/{repo}/releases/latest</code> 地址；生产环境必须使用 HTTPS。选择“仅 GitHub Releases”时可留空。</span>
                     </label>
                     <button type="submit" class="btn btn-ghost"><?= icon('check') ?>保存更新源</button>
                 </div>
@@ -797,7 +888,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                 <span class="panel-icon"><?= icon('lock') ?></span>
                 <div>
                     <h2>管理员密码</h2>
-                    <p>修改后当前会话保持登录，下次登录请使用新密码。登录邮箱和 GitHub 绑定请在账号中心管理。</p>
+                    <p>修改后当前会话保持登录，下次登录请使用新密码。登录邮箱、GitHub 与 IAM 绑定请在账号中心管理。</p>
                 </div>
             </header>
             <div class="account-bridge">
@@ -808,6 +899,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                         <span>
                             <?= !empty($admin['email']) ? e($admin['email']) : '尚未设置登录邮箱' ?>
                             · <?= !empty($admin['github_login']) ? 'GitHub @' . e($admin['github_login']) : '未绑定 GitHub' ?>
+                            · <?= !empty($admin['iam_login']) ? 'IAM ' . e($admin['iam_login']) : '未绑定 IAM' ?>
                         </span>
                     </div>
                 </div>
@@ -933,6 +1025,7 @@ $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
                 <div><dt>管理员</dt><dd><?= e($admin['username'] ?? '') ?></dd></div>
                 <div><dt>登录邮箱</dt><dd><?= !empty($admin['email']) ? e($admin['email']) : '未设置' ?></dd></div>
                 <div><dt>GitHub</dt><dd><?= !empty($admin['github_login']) ? '@' . e($admin['github_login']) : '未绑定' ?></dd></div>
+                <div><dt>IAM</dt><dd><?= !empty($admin['iam_login']) ? e($admin['iam_login']) : '未绑定' ?></dd></div>
             </dl>
             <a class="btn btn-ghost btn-sm btn-block" href="<?= e($accountUrl) ?>"><?= icon('user') ?>打开账号中心</a>
         </section>

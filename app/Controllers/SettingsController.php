@@ -9,6 +9,7 @@ use Pixora\BackupService;
 use Pixora\Csrf;
 use Pixora\Database;
 use Pixora\GitHub;
+use Pixora\Iam;
 use Pixora\ImageProcessor;
 use Pixora\ImageService;
 use Pixora\Mailer;
@@ -34,8 +35,10 @@ final class SettingsController
         $activeUserCount = (int) Database::value("SELECT COUNT(*) FROM users WHERE status = 'active'");
         $disabledUserCount = $userCount - $activeUserCount;
         $githubSecretSaved = trim((string) setting('github_client_secret', '')) !== '';
+        $iamSecretSaved = trim((string) setting('iam_client_secret', '')) !== '';
         $smtpPasswordSaved = (string) setting('smtp_password', '') !== '';
         $githubFlag = setting_on('allow_github_login');
+        $iamFlag = setting_on('allow_iam_login');
 
         $update = UpdateService::check(false);
         $updateRequirements = UpdateService::requirements();
@@ -47,17 +50,18 @@ final class SettingsController
 
         $system = [
             ['label' => '当前版本', 'value' => 'v' . PIXORA_VERSION],
-            ['label' => '后台主题', 'value' => AdminTheme::label(AdminTheme::current()) . ' · ' . AdminTheme::sidebarStyleLabel(AdminTheme::sidebarStyle())],
+            ['label' => '后台主题', 'value' => AdminTheme::label(AdminTheme::current()) . ' · ' . AdminTheme::sidebarStyleLabel(AdminTheme::sidebarStyle()) . ' · ' . AdminTheme::sidebarColorLabel(AdminTheme::sidebarColor())],
             ['label' => 'PHP 版本', 'value' => PHP_VERSION],
             ['label' => 'SQLite 版本', 'value' => (string) Database::value('SELECT sqlite_version()')],
             ['label' => 'GD 图像库', 'value' => (string) ($gd['GD Version'] ?? '未知')],
-            ['label' => 'cURL 扩展', 'value' => function_exists('curl_init') ? '已启用' : '未启用（GitHub 登录与云存储需要）'],
+            ['label' => 'cURL 扩展', 'value' => function_exists('curl_init') ? '已启用' : '未启用（GitHub / IAM 登录与云存储需要）'],
             ['label' => '图片存储', 'value' => StorageService::activeLabel() . (StorageService::isCloud() ? ' · 新上传写入云端' : ' · 新上传写入本地')],
             ['label' => 'PHP 上传限制', 'value' => ini_get('upload_max_filesize') . ' / post ' . ini_get('post_max_size')],
             ['label' => '站点地址', 'value' => base_url()],
             ['label' => '链接形式', 'value' => !empty(config('pretty_urls')) ? '简洁链接' : '兼容链接（index.php?r=…）'],
             ['label' => 'SMTP 状态', 'value' => Mailer::configured() ? '已配置 · ' . setting('smtp_host', '') : '未配置或未完整'],
             ['label' => 'GitHub 登录', 'value' => GitHub::enabled() ? '已开启' : ($githubFlag ? '已开启但配置不完整' : '未开启')],
+            ['label' => 'IAM 登录', 'value' => Iam::enabled() ? '已开启' : ($iamFlag ? '已开启但配置不完整' : '未开启')],
             ['label' => '数据库位置', 'value' => 'data/pixora.sqlite（公共目录之外）'],
             ['label' => '已用存储', 'value' => format_bytes($stats['bytes']) . ' · ' . $stats['count'] . ' 张图片'],
         ];
@@ -84,6 +88,9 @@ final class SettingsController
                 'allow_email_login' => setting_on('allow_email_login'),
                 'allow_github_login' => $githubFlag,
                 'github_client_id' => (string) setting('github_client_id', ''),
+                'allow_iam_login' => $iamFlag,
+                'iam_issuer' => Iam::issuer(),
+                'iam_client_id' => (string) setting('iam_client_id', ''),
                 'smtp_host' => (string) setting('smtp_host', ''),
                 'smtp_port' => (int) setting('smtp_port', 465),
                 'smtp_secure' => (string) setting('smtp_secure', 'ssl'),
@@ -92,15 +99,23 @@ final class SettingsController
                 'smtp_from_name' => (string) setting('smtp_from_name', ''),
                 'update_use_mirror' => UpdateService::mirrorEnabled(),
                 'update_mirror_url' => UpdateService::mirrorBaseUrl(),
+                'update_source_mode' => UpdateService::sourceMode(),
                 'admin_theme' => AdminTheme::current(),
                 'admin_sidebar_style' => AdminTheme::sidebarStyle(),
+                'admin_sidebar_color' => AdminTheme::sidebarColor(),
             ],
             'adminThemes' => AdminTheme::all(),
             'sidebarStyles' => AdminTheme::sidebarStyles(),
+            'sidebarColors' => AdminTheme::sidebarColors(),
+            'updateSourceModes' => UpdateService::sourceModes(),
+            'updateSourceSummary' => UpdateService::sourceModeSummary(),
             'hasGithubSecret' => $githubSecretSaved,
+            'hasIamSecret' => $iamSecretSaved,
             'hasSmtpPassword' => $smtpPasswordSaved,
             'githubCallbackUrl' => GitHub::callbackUrl(),
             'githubEnabled' => GitHub::enabled(),
+            'iamCallbackUrl' => Iam::callbackUrl(),
+            'iamEnabled' => Iam::enabled(),
             'smtpConfigured' => Mailer::configured(),
             'hasCurl' => function_exists('curl_init'),
             'storage' => StorageService::viewData(),
@@ -212,11 +227,20 @@ final class SettingsController
             flash('error', '请选择有效的侧栏样式。');
             $this->redirectSettings('appearance');
         }
+        $sidebarColor = (string) ($_POST['admin_sidebar_color'] ?? '');
+        if ($sidebarColor === '') {
+            $sidebarColor = AdminTheme::sidebarColor();
+        }
+        if (!AdminTheme::sidebarColorExists($sidebarColor)) {
+            flash('error', '请选择有效的侧栏配色。');
+            $this->redirectSettings('appearance');
+        }
         Settings::setMany([
             'admin_theme' => $theme,
             'admin_sidebar_style' => $sidebarStyle,
+            'admin_sidebar_color' => $sidebarColor,
         ]);
-        flash('success', '后台外观已保存：' . AdminTheme::label($theme) . '，侧栏样式为「' . AdminTheme::sidebarStyleLabel($sidebarStyle) . '」。');
+        flash('success', '后台外观已保存：' . AdminTheme::label($theme) . '，侧栏为「' . AdminTheme::sidebarStyleLabel($sidebarStyle) . ' · ' . AdminTheme::sidebarColorLabel($sidebarColor) . '」。');
         $this->redirectSettings('appearance');
     }
 
@@ -276,6 +300,7 @@ final class SettingsController
         $password = isset($_POST['allow_password_login']);
         $email = isset($_POST['allow_email_login']);
         $github = isset($_POST['allow_github_login']);
+        $iam = isset($_POST['allow_iam_login']);
 
         $smtpHost = trim((string) ($_POST['smtp_host'] ?? ''));
         $smtpPortRaw = trim((string) ($_POST['smtp_port'] ?? '465'));
@@ -286,13 +311,19 @@ final class SettingsController
         $smtpFromName = trim((string) ($_POST['smtp_from_name'] ?? ''));
         $githubClientId = trim((string) ($_POST['github_client_id'] ?? ''));
         $githubSecretInput = trim((string) ($_POST['github_client_secret'] ?? ''));
+        $iamIssuerRaw = trim((string) ($_POST['iam_issuer'] ?? ''));
+        $iamIssuer = Iam::normalizeIssuer($iamIssuerRaw);
+        $iamClientId = trim((string) ($_POST['iam_client_id'] ?? ''));
+        $iamSecretInput = trim((string) ($_POST['iam_client_secret'] ?? ''));
 
         $existingSmtpPassword = (string) Settings::get('smtp_password', '');
         $existingGithubSecret = trim((string) Settings::get('github_client_secret', ''));
+        $existingIamSecret = trim((string) Settings::get('iam_client_secret', ''));
         $smtpPassword = $smtpPasswordInput !== '' ? $smtpPasswordInput : $existingSmtpPassword;
         $githubSecret = $githubSecretInput !== '' ? $githubSecretInput : $existingGithubSecret;
+        $iamSecret = $iamSecretInput !== '' ? $iamSecretInput : $existingIamSecret;
 
-        if (!$password && !$email && !$github) {
+        if (!$password && !$email && !$github && !$iam) {
             flash('error', '至少保留一种登录方式，避免所有账号都无法登录。');
             $this->redirectSettings('auth');
         }
@@ -329,13 +360,28 @@ final class SettingsController
                 $this->redirectSettings('auth');
             }
         }
+        if ($iamIssuer !== '' && !Iam::isValidIssuer($iamIssuer)) {
+            flash('error', 'IAM 服务地址格式不正确：请填写以 https:// 开头的站点根地址（本机调试可使用 http://127.0.0.1 或 http://localhost）。');
+            $this->redirectSettings('auth');
+        }
+        if ($iam) {
+            if (!function_exists('curl_init')) {
+                flash('error', '当前 PHP 未启用 cURL 扩展，无法开启 IAM 登录。请先在服务器上安装或启用 curl。');
+                $this->redirectSettings('auth');
+            }
+            if ($iamIssuer === '' || $iamClientId === '') {
+                flash('error', '开启 IAM 登录前，请填写 IAM 服务地址和 Client ID。');
+                $this->redirectSettings('auth');
+            }
+        }
 
         if (!$password) {
-            $admin = Database::fetch('SELECT email, github_id FROM users WHERE id = ?', [Auth::id()]);
+            $admin = Database::fetch('SELECT email, github_id, iam_id, iam_issuer FROM users WHERE id = ?', [Auth::id()]);
             $canEmail = $email && $admin !== null && !empty($admin['email']);
             $canGithub = $github && $admin !== null && !empty($admin['github_id']);
-            if (!$canEmail && !$canGithub) {
-                flash('error', '关闭账号密码登录前，请先到账号中心为当前管理员填写登录邮箱或绑定 GitHub，并开启对应登录方式，避免把自己锁在门外。');
+            $canIam = $iam && $admin !== null && !empty($admin['iam_id']) && (string) ($admin['iam_issuer'] ?? '') === $iamIssuer;
+            if (!$canEmail && !$canGithub && !$canIam) {
+                flash('error', '关闭账号密码登录前，请先到账号中心为当前管理员填写登录邮箱、绑定 GitHub 或绑定 IAM，并开启对应登录方式，避免把自己锁在门外。');
                 $this->redirectSettings('auth');
             }
         }
@@ -347,6 +393,9 @@ final class SettingsController
             'allow_password_login' => $password ? '1' : '0',
             'allow_email_login' => $email ? '1' : '0',
             'allow_github_login' => $github ? '1' : '0',
+            'allow_iam_login' => $iam ? '1' : '0',
+            'iam_issuer' => $iamIssuer,
+            'iam_client_id' => $iamClientId,
             'smtp_host' => $smtpHost,
             'smtp_port' => (string) $smtpPort,
             'smtp_secure' => $smtpSecure,
@@ -361,6 +410,9 @@ final class SettingsController
         if ($githubSecretInput !== '') {
             $save['github_client_secret'] = $githubSecretInput;
         }
+        if ($iamSecretInput !== '') {
+            $save['iam_client_secret'] = $iamSecretInput;
+        }
         Settings::setMany($save);
         flash('success', '登录方式设置已保存。');
         $this->redirectSettings('auth');
@@ -368,48 +420,46 @@ final class SettingsController
 
     private function updateSourceSettings(): void
     {
-        $enabled = isset($_POST['update_use_mirror']);
+        $mode = (string) ($_POST['update_source_mode'] ?? '');
+        if (!UpdateService::isSourceMode($mode)) {
+            flash('error', '请选择有效的更新源模式。');
+            $this->redirectSettings('update');
+        }
         $url = rtrim(trim((string) ($_POST['update_mirror_url'] ?? '')), '/');
-        if ($url === '') {
-            if ($enabled) {
-                flash('error', '开启国内镜像源前，请填写你自行部署的 cc-origir 镜像地址。');
+        $usesMirror = in_array($mode, ['auto', 'auto_github', 'mirror'], true);
+        if ($url === '' && $mode === 'mirror') {
+            flash('error', '仅国内镜像模式需要填写国内镜像地址。');
+            $this->redirectSettings('update');
+        }
+        if ($url !== '') {
+            if (!filter_var($url, FILTER_VALIDATE_URL)) {
+                flash('error', '国内镜像地址格式不正确，请填写完整的 http(s) 地址。');
                 $this->redirectSettings('update');
             }
-            Settings::setMany([
-                'update_use_mirror' => '0',
-                'update_mirror_url' => '',
-            ]);
-            UpdateService::clearCache();
-            flash('success', '更新源设置已保存：仅使用 GitHub Releases。');
-            $this->redirectSettings('update');
-        }
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            flash('error', '国内镜像地址格式不正确，请填写完整的 http(s) 地址。');
-            $this->redirectSettings('update');
-        }
-        $parts = parse_url($url);
-        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = strtolower((string) ($parts['host'] ?? ''));
-        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
-            flash('error', '国内镜像地址必须以 https:// 开头。');
-            $this->redirectSettings('update');
-        }
-        if (isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
-            flash('error', '国内镜像地址不能包含查询参数、锚点或账号信息。');
-            $this->redirectSettings('update');
-        }
-        if ($scheme !== 'https' && !in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            flash('error', '国内镜像地址必须使用 HTTPS（本机地址除外）。');
-            $this->redirectSettings('update');
+            $parts = parse_url($url);
+            $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+                flash('error', '国内镜像地址必须以 https:// 开头。');
+                $this->redirectSettings('update');
+            }
+            if (isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
+                flash('error', '国内镜像地址不能包含查询参数、锚点或账号信息。');
+                $this->redirectSettings('update');
+            }
+            if ($scheme !== 'https' && !in_array($host, ['127.0.0.1', 'localhost'], true)) {
+                flash('error', '国内镜像地址必须使用 HTTPS（本机地址除外）。');
+                $this->redirectSettings('update');
+            }
         }
         Settings::setMany([
-            'update_use_mirror' => $enabled ? '1' : '0',
+            'update_source_mode' => $mode,
+            'update_use_mirror' => ($usesMirror && $url !== '') ? '1' : '0',
             'update_mirror_url' => $url,
         ]);
         UpdateService::clearCache();
-        flash('success', $enabled
-            ? '更新源设置已保存：GitHub Releases + 国内镜像（' . $url . '）。'
-            : '更新源设置已保存：仅使用 GitHub Releases。');
+        $summary = UpdateService::sourceModeSummary($mode);
+        flash('success', '更新源设置已保存：' . $summary . '。');
         $this->redirectSettings('update');
     }
 

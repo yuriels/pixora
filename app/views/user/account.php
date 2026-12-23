@@ -3,6 +3,7 @@ $isAdmin = ($user['role'] ?? \Pixora\Auth::ROLE_USER) === \Pixora\Auth::ROLE_ADM
 $hasAvatar = avatar_url($user) !== '';
 $avatarMaxMb = (int) ($avatarMaxMb ?? 5);
 $githubLinked = !empty($user['github_id']);
+$iamLinked = !empty($user['iam_id']);
 $passwordSet = (int) ($user['password_set'] ?? 1) === 1;
 $methods = [];
 if ($passwordSet) {
@@ -10,6 +11,9 @@ if ($passwordSet) {
 }
 if ($githubLinked) {
     $methods[] = 'GitHub';
+}
+if ($iamLinked) {
+    $methods[] = 'IAM';
 }
 if (!empty($user['email'])) {
     $methods[] = '邮箱验证码';
@@ -99,7 +103,7 @@ if ($methods === []) {
                 <span class="panel-icon"><?= icon('lock') ?></span>
                 <div>
                     <h2>登录密码</h2>
-                    <p><?= $passwordSet ? '修改后当前会话保持登录，下次登录请使用新密码。' : '你目前通过 GitHub 登录，还没有设置密码；设置后也可以用账号密码登录。' ?></p>
+                    <p><?= $passwordSet ? '修改后当前会话保持登录，下次登录请使用新密码。' : '你目前通过第三方账号登录，还没有设置密码；设置后也可以用账号密码登录。' ?></p>
                 </div>
             </header>
             <form method="post" action="<?= e(route_url('/u/account')) ?>" class="form-stack">
@@ -177,13 +181,56 @@ if ($methods === []) {
                 </div>
             <?php endif; ?>
         </section>
+
+        <section class="panel" id="account-iam">
+            <header class="panel-head">
+                <span class="panel-icon"><?= icon('shield') ?></span>
+                <div>
+                    <h2>IAM 绑定</h2>
+                    <p>绑定后可直接使用统一身份中心（IAM）账号登录；管理员开放注册时，首次 IAM 登录会自动创建普通账号。</p>
+                </div>
+            </header>
+
+            <?php if (empty($iamLoginEnabled)): ?>
+                <div class="callout callout-inline">
+                    <?= icon('info') ?>
+                    <span>管理员尚未开启 IAM 登录。<?php if ($iamLinked): ?>当前已绑定：<strong><?= e($user['iam_login'] ?: 'IAM 账号') ?></strong><?php endif; ?></span>
+                </div>
+            <?php elseif ($iamLinked): ?>
+                <div class="github-bind-row">
+                    <div class="github-bind-info">
+                        <span class="github-mark iam-mark"><?= icon('shield') ?></span>
+                        <div>
+                            <strong><?= e($user['iam_login'] ?: '已绑定') ?></strong>
+                            <span>已绑定 IAM 账号</span>
+                        </div>
+                    </div>
+                    <form method="post" action="<?= e(route_url('/u/account')) ?>">
+                        <?= \Pixora\Csrf::field() ?>
+                        <input type="hidden" name="action" value="unlink_iam">
+                        <button type="submit" class="btn btn-ghost btn-sm btn-danger-text" data-confirm-submit="解除绑定后将不能使用这个 IAM 账号登录，确定解除吗？">解除绑定</button>
+                    </form>
+                </div>
+            <?php else: ?>
+                <div class="github-bind-row">
+                    <div class="github-bind-info">
+                        <span class="github-mark iam-mark"><?= icon('shield') ?></span>
+                        <div>
+                            <strong>尚未绑定 IAM</strong>
+                            <span>绑定已有的 IAM 账号用于快捷登录。</span>
+                        </div>
+                    </div>
+                    <a class="btn btn-ghost btn-sm" href="<?= e($bindIamUrl) ?>"><?= icon('shield') ?>绑定 IAM</a>
+                </div>
+            <?php endif; ?>
+        </section>
     </div>
 
     <aside class="account-side">
         <section class="panel panel-compact account-tip">
             <span class="panel-icon"><?= icon('shield') ?></span>
             <h2>登录方式提示</h2>
-            <p>使用 GitHub 自动创建的账号时，请先设置登录密码再解除 GitHub 绑定，避免失去所有登录方式。</p>
+            <p>使用 GitHub 或 IAM 自动创建的账号时，请先设置登录密码再解除绑定，避免失去所有登录方式。</p>
         </section>
         <section class="panel panel-compact account-links">
             <h2>快捷入口</h2>

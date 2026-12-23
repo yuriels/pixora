@@ -2,6 +2,13 @@
 $registrationOpen = !empty($registrationOpen);
 $passwordRegistration = !empty($passwordRegistration);
 $githubEnabled = !empty($githubEnabled) && !empty($methods['github']);
+$iamEnabled = !empty($iamEnabled) && !empty($methods['iam']);
+$socialEnabled = $githubEnabled || $iamEnabled;
+$socialNames = array_values(array_filter([
+    $githubEnabled ? 'GitHub' : '',
+    $iamEnabled ? 'IAM' : '',
+]));
+$socialLabel = implode(' 或 ', $socialNames);
 $errors = $errors ?? [];
 $old = $old ?? ['username' => '', 'email' => ''];
 ?>
@@ -30,7 +37,7 @@ $old = $old ?? ['username' => '', 'email' => ''];
                     <span class="entry-closed-icon"><?= icon('lock') ?></span>
                     <div>
                         <strong>已有账号？</strong>
-                        <p>可以直接返回登录页，使用账号密码、邮箱验证码或 GitHub 登录。</p>
+                        <p>可以直接返回登录页，使用账号密码、邮箱验证码、GitHub 或 IAM 登录。</p>
                     </div>
                 </div>
                 <a class="btn btn-primary btn-lg btn-block entry-submit" href="<?= e($loginUrl) ?>">
@@ -89,12 +96,12 @@ $old = $old ?? ['username' => '', 'email' => ''];
                             <?= icon('arrow-right') ?>
                         </button>
                     </form>
-                <?php elseif ($githubEnabled): ?>
+                <?php elseif ($socialEnabled): ?>
                     <div class="entry-closed">
-                        <span class="entry-closed-icon"><?= github_icon() ?></span>
+                        <span class="entry-closed-icon"><?= $githubEnabled ? github_icon() : icon('shield') ?></span>
                         <div>
-                            <strong>当前仅支持 GitHub 注册</strong>
-                            <p>管理员关闭了账号密码注册，直接使用 GitHub 登录即可自动创建普通用户账号。</p>
+                            <strong>当前仅支持第三方账号注册</strong>
+                            <p>管理员关闭了账号密码注册，直接使用 <?= e($socialLabel) ?> 登录即可自动创建普通用户账号。</p>
                         </div>
                     </div>
                 <?php else: ?>
@@ -102,24 +109,29 @@ $old = $old ?? ['username' => '', 'email' => ''];
                         <span class="entry-closed-icon"><?= icon('info') ?></span>
                         <div>
                             <strong>没有可用的注册方式</strong>
-                            <p>管理员尚未开启账号密码注册或 GitHub 登录，请联系管理员。</p>
+                            <p>管理员尚未开启账号密码注册、GitHub 或 IAM 登录，请联系管理员。</p>
                         </div>
                     </div>
                 <?php endif; ?>
 
-                <?php if ($githubEnabled && $passwordRegistration): ?>
-                    <div class="entry-divider"><span>或使用其他方式</span></div>
-                    <a class="entry-github" href="<?= e($githubUrl) ?>">
-                        <?= github_icon() ?>
-                        <span>使用 GitHub 登录 / 注册</span>
-                        <?= icon('arrow-up-right') ?>
-                    </a>
-                <?php elseif ($githubEnabled && !$passwordRegistration): ?>
-                    <a class="entry-github entry-github-spaced" href="<?= e($githubUrl) ?>">
-                        <?= github_icon() ?>
-                        <span>使用 GitHub 登录 / 注册</span>
-                        <?= icon('arrow-up-right') ?>
-                    </a>
+                <?php if ($socialEnabled): ?>
+                    <?php if ($passwordRegistration): ?><div class="entry-divider"><span>或使用其他方式</span></div><?php endif; ?>
+                    <div class="entry-social-list<?= $passwordRegistration ? '' : ' entry-social-list-spaced' ?>">
+                        <?php if ($githubEnabled): ?>
+                            <a class="entry-github" href="<?= e($githubUrl) ?>">
+                                <?= github_icon() ?>
+                                <span>使用 GitHub 登录 / 注册</span>
+                                <?= icon('arrow-up-right') ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if ($iamEnabled): ?>
+                            <a class="entry-github entry-iam" href="<?= e($iamUrl) ?>">
+                                <span class="entry-iam-mark"><?= icon('shield') ?></span>
+                                <span>使用 IAM 登录 / 注册</span>
+                                <?= icon('arrow-up-right') ?>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
 
                 <p class="entry-switch-link">已经有账号了？<a href="<?= e($loginUrl) ?>">返回登录</a></p>

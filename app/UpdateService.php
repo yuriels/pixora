@@ -31,6 +31,25 @@ final class UpdateService
         'raw.githubusercontent.com',
     ];
 
+    private const SOURCE_MODES = [
+        'auto' => [
+            'label' => '自动（优先镜像）',
+            'description' => '同时检测 GitHub 与国内镜像；版本更高者优先，版本相同时优先国内镜像。',
+        ],
+        'auto_github' => [
+            'label' => '自动（优先 GitHub）',
+            'description' => '同时检测 GitHub 与国内镜像；版本更高者优先，版本相同时优先 GitHub。',
+        ],
+        'github' => [
+            'label' => '仅 GitHub Releases',
+            'description' => '只查询 GitHub Releases，不使用国内镜像。',
+        ],
+        'mirror' => [
+            'label' => '仅国内镜像',
+            'description' => '只查询下方填写的国内镜像地址，适合无法稳定访问 GitHub 的服务器。',
+        ],
+    ];
+
     public static function currentVersion(): string
     {
         return PIXORA_VERSION;
@@ -43,6 +62,52 @@ final class UpdateService
             return null;
         }
         return $m[1];
+    }
+
+    public static function sourceMode(): string
+    {
+        $stored = (string) setting('update_source_mode', '');
+        if (self::isSourceMode($stored)) {
+            return $stored;
+        }
+        // 兼容 1.5.0 及更早版本只保存 update_use_mirror 的情况。
+        if (setting_on('update_use_mirror', false)) {
+            return 'auto';
+        }
+        return self::mirrorBaseUrl() === '' ? 'auto' : 'github';
+    }
+
+    public static function isSourceMode(string $mode): bool
+    {
+        return isset(self::SOURCE_MODES[$mode]);
+    }
+
+    public static function sourceModes(): array
+    {
+        return self::SOURCE_MODES;
+    }
+
+    public static function sourceModeLabel(string $mode): string
+    {
+        return (string) (self::SOURCE_MODES[$mode]['label'] ?? self::SOURCE_MODES['auto']['label']);
+    }
+
+    public static function sourceModeSummary(?string $mode = null): string
+    {
+        $mode = $mode ?? self::sourceMode();
+        $hasMirror = self::mirrorBaseUrl() !== '';
+        if ($mode === 'mirror') {
+            return $hasMirror ? '仅国内镜像' : '仅国内镜像（未填写镜像地址）';
+        }
+        if ($mode === 'github') {
+            return '仅 GitHub Releases';
+        }
+        if (!$hasMirror) {
+            return 'GitHub Releases（未填写国内镜像地址）';
+        }
+        return $mode === 'auto_github'
+            ? 'GitHub Releases + 国内镜像（同版本优先 GitHub）'
+            : 'GitHub Releases + 国内镜像（同版本优先国内镜像）';
     }
 
     public static function releaseApiUrl(): string
@@ -66,11 +131,20 @@ final class UpdateService
     }
 
     /**
-     * 国内镜像默认关闭；只有显式开启并填写了管理员自行部署的 cc-origir 地址后才会启用。
+     * 当前更新源模式是否使用国内镜像；仅填写地址但选择仅 GitHub 时不视为启用。
+     */
+    public static function usesMirror(?string $mode = null): bool
+    {
+        $mode = $mode ?? self::sourceMode();
+        return in_array($mode, ['auto', 'auto_github', 'mirror'], true) && self::mirrorBaseUrl() !== '';
+    }
+
+    /**
+     * 国内镜像默认关闭；只有选择了包含国内镜像的模式并填写地址后才会启用。
      */
     public static function mirrorEnabled(): bool
     {
-        return setting_on('update_use_mirror', false) && self::mirrorBaseUrl() !== '';
+        return self::usesMirror();
     }
 
     public static function mirrorBaseUrl(): string
@@ -109,12 +183,16 @@ final class UpdateService
      */
     private static function configuredSources(): array
     {
-        $sources = [[
-            'key' => 'github',
-            'label' => 'GitHub Releases',
-            'url' => self::releaseApiUrl(),
-            'kind' => 'github',
-        ]];
+        $mode = self::sourceMode();
+        $sources = [];
+        if ($mode !== 'mirror') {
+            $sources[] = [
+                'key' => 'github',
+                'label' => 'GitHub Releases',
+                'url' => self::releaseApiUrl(),
+                'kind' => 'github',
+            ];
+        }
         $mirrorUrl = self::mirrorReleaseApiUrl();
         if ($mirrorUrl !== null) {
             $sources[] = [
@@ -124,12 +202,22 @@ final class UpdateService
                 'kind' => 'mirror',
             ];
         }
+        if ($sources === []) {
+            // 配置异常时退回 GitHub，避免没有任何可用检测源。
+            $sources[] = [
+                'key' => 'github',
+                'label' => 'GitHub Releases',
+                'url' => self::releaseApiUrl(),
+                'kind' => 'github',
+            ];
+        }
         return $sources;
     }
 
     private static function sourceFingerprint(): string
     {
         return hash('sha256', json_encode([
+            self::sourceMode(),
             self::releaseApiUrl(),
             self::mirrorReleaseApiUrl(),
             self::releasesPageUrl(),
@@ -226,14 +314,16 @@ final class UpdateService
      */
     private static function pickRelease(array $candidates): array
     {
-        usort($candidates, static function (array $a, array $b): int {
+        $preferMirror = self::sourceMode() !== 'auto_github';
+        $preferredSource = $preferMirror ? 'mirror' : 'github';
+        usort($candidates, static function (array $a, array $b) use ($preferredSource): int {
             $cmp = version_compare((string) $b['version'], (string) $a['version']);
             if ($cmp !== 0) {
                 return $cmp;
             }
-            $rank = static function (array $release): int {
+            $rank = static function (array $release) use ($preferredSource): int {
                 return (($release['asset_source'] ?? '') === 'asset' ? 4 : 0)
-                    + (($release['source'] ?? '') === 'mirror' ? 2 : 0)
+                    + (($release['source'] ?? '') === $preferredSource ? 2 : 0)
                     + (!empty($release['sha256']) ? 1 : 0);
             };
             return $rank($b) <=> $rank($a);

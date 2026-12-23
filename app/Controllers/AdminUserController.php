@@ -15,7 +15,7 @@ final class AdminUserController
     {
         $this->requireAdmin();
         $users = Database::fetchAll(
-            "SELECT u.id, u.username, u.email, u.role, u.status, u.password_set, u.github_login, u.avatar, u.created_at, u.last_login_at,
+            "SELECT u.id, u.username, u.email, u.role, u.status, u.password_set, u.github_login, u.iam_login, u.avatar, u.created_at, u.last_login_at,
                     COUNT(i.id) AS image_count, COALESCE(SUM(i.size + i.thumb_size), 0) AS storage_bytes
              FROM users u LEFT JOIN images i ON i.user_id = u.id
              GROUP BY u.id

@@ -13,6 +13,7 @@ $jsConfig = array_merge([
     'csrf' => \Pixora\Csrf::token(),
     'adminTheme' => \Pixora\AdminTheme::current(),
     'adminSidebarStyle' => \Pixora\AdminTheme::sidebarStyle(),
+    'adminSidebarColor' => \Pixora\AdminTheme::sidebarColor(),
     'routes' => [
         'app' => route_url('/app'),
         'library' => route_url('/app/library'),
@@ -40,9 +41,10 @@ $adminThemeId = \Pixora\AdminTheme::current();
 $adminThemeMeta = \Pixora\AdminTheme::meta($adminThemeId);
 $adminThemeMode = (string) ($adminThemeMeta['mode'] ?? 'light');
 $adminSidebarStyle = \Pixora\AdminTheme::sidebarStyle();
+$adminSidebarColor = \Pixora\AdminTheme::sidebarColor();
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="<?= e($adminThemeMode) ?>" data-admin-theme="<?= e($adminThemeId) ?>" data-sidebar-style="<?= e($adminSidebarStyle) ?>">
+<html lang="zh-CN" data-theme="<?= e($adminThemeMode) ?>" data-admin-theme="<?= e($adminThemeId) ?>" data-sidebar-style="<?= e($adminSidebarStyle) ?>" data-sidebar-color="<?= e($adminSidebarColor) ?>">
 <head>
     <?= partial('partials/head', ['pageTitle' => $pageTitle ?? $siteName, 'metaDescription' => 'Pixora 自托管图床管理台', 'themeLocked' => true, 'themeMode' => $adminThemeMode, 'themeColor' => (string) ($adminThemeMeta['browser_color'] ?? '#1b2940')]) ?>
 </head>

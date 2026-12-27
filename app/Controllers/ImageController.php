@@ -18,6 +18,8 @@ final class ImageController
             'sort' => $_GET['sort'] ?? 'newest',
             'page' => $_GET['page'] ?? 1,
             'per_page' => $_GET['per_page'] ?? 24,
+            'source' => $_GET['source'] ?? '',
+            'integration_id' => $_GET['integration_id'] ?? 0,
         ], $this->ownerScope());
         json_ok($result);
     }

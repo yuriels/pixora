@@ -1,9 +1,14 @@
 <?php
 $uploadHref = $uploadUrl ?? route_url('/app');
 $showUploadCta = $showUploadCta ?? true;
+$showSourceFilter = $showSourceFilter ?? false;
+$integrations = $integrations ?? [];
+$initialSource = $initialSource ?? '';
+$initialIntegration = (int) ($initialIntegration ?? 0);
+$initialSourceValue = $initialIntegration > 0 ? 'integration:' . $initialIntegration : $initialSource;
 ?>
 <?= $introHtml ?? '' ?>
-<section class="library-head">
+<section class="library-head" data-library-initial-source="<?= e($initialSource) ?>" data-library-initial-integration="<?= e((string) $initialIntegration) ?>">
     <div class="library-controls">
         <label class="search-box">
             <?= icon('search') ?>
@@ -18,20 +23,43 @@ $showUploadCta = $showUploadCta ?? true;
             <?php endforeach; ?>
         </div>
 
-        <label class="select-wrap">
-            <span class="visually-hidden">排序方式</span>
-            <select data-library-sort>
-                <option value="newest">最新上传</option>
-                <option value="oldest">最早上传</option>
-                <option value="largest">文件最大</option>
-                <option value="name">按文件名</option>
-            </select>
-            <?= icon('chevron-down') ?>
-        </label>
+        <div class="library-selects">
+            <?php if ($showSourceFilter): ?>
+                <label class="select-wrap select-wrap-source">
+                    <span class="visually-hidden">按来源筛选</span>
+                    <select data-library-source>
+                        <option value=""<?= $initialSourceValue === '' ? ' selected' : '' ?>>全部来源</option>
+                        <option value="web"<?= $initialSourceValue === 'web' ? ' selected' : '' ?>>网页上传</option>
+                        <option value="api"<?= $initialSourceValue === 'api' ? ' selected' : '' ?>>API 令牌</option>
+                        <option value="integration"<?= $initialSourceValue === 'integration' ? ' selected' : '' ?>>全部接入站点</option>
+                        <?php if ($integrations): ?>
+                            <optgroup label="指定接入站点">
+                                <?php foreach ($integrations as $integration): ?>
+                                    <?php $optionValue = 'integration:' . (int) $integration['id']; ?>
+                                    <option value="<?= e($optionValue) ?>"<?= $initialSourceValue === $optionValue ? ' selected' : '' ?>><?= e((string) $integration['name']) ?><?= ($integration['status'] ?? '') === 'active' ? '' : '（已停用）' ?></option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                        <?php endif; ?>
+                    </select>
+                    <?= icon('chevron-down') ?>
+                </label>
+            <?php endif; ?>
+
+            <label class="select-wrap">
+                <span class="visually-hidden">排序方式</span>
+                <select data-library-sort>
+                    <option value="newest">最新上传</option>
+                    <option value="oldest">最早上传</option>
+                    <option value="largest">文件最大</option>
+                    <option value="name">按文件名</option>
+                </select>
+                <?= icon('chevron-down') ?>
+            </label>
+        </div>
     </div>
 
     <div class="library-summary">
-        <p data-library-count>正在读取图库…</p>
+        <p data-library-count>正在读取媒体库…</p>
         <button type="button" class="btn btn-quiet btn-sm" data-select-page hidden>全选本页</button>
     </div>
 </section>
@@ -47,8 +75,8 @@ $showUploadCta = $showUploadCta ?? true;
 
     <div class="empty-state" data-library-empty hidden>
         <span class="empty-glyph"><?= icon('aperture') ?></span>
-        <h2 data-empty-title>图库还是空的</h2>
-        <p data-empty-text>上传后图片会显示在这里。</p>
+        <h2 data-empty-title>媒体库还是空的</h2>
+        <p data-empty-text>上传图片或接入站点同步后会显示在这里。</p>
         <?php if ($showUploadCta): ?>
             <a class="btn btn-primary" href="<?= e($uploadHref) ?>"><?= icon('upload') ?>去上传</a>
         <?php endif; ?>
@@ -57,7 +85,7 @@ $showUploadCta = $showUploadCta ?? true;
     <div class="load-more-wrap">
         <button type="button" class="btn btn-ghost" data-load-more hidden>加载更多</button>
     </div>
-    <noscript><div class="callout callout-warn">图库管理需要启用 JavaScript。</div></noscript>
+    <noscript><div class="callout callout-warn">媒体库管理需要启用 JavaScript。</div></noscript>
 </section>
 
 <div class="batch-bar" data-batch-bar hidden>

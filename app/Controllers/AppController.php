@@ -22,9 +22,9 @@ final class AppController
             'formatLabels' => $labels,
             'maxUploadMb' => $maxMb,
             'libraryUrl' => route_url('/app/library'),
-            'libraryLinkLabel' => '打开图库',
+            'libraryLinkLabel' => '打开媒体库',
             'topbarAction' => [
-                'label' => '打开图库',
+                'label' => '打开媒体库',
                 'href' => route_url('/app/library'),
                 'icon' => 'image',
                 'style' => 'ghost',
@@ -43,12 +43,25 @@ final class AppController
         $this->requireAdmin();
         $formats = ImageService::allowedFormats();
         $labels = ['jpg' => 'JPG', 'png' => 'PNG', 'webp' => 'WebP', 'gif' => 'GIF'];
+        $integrations = Database::fetchAll('SELECT id, name, status FROM integrations ORDER BY name COLLATE NOCASE ASC');
+        $initialSource = strtolower(trim((string) ($_GET['source'] ?? '')));
+        if (!in_array($initialSource, ['web', 'api', 'integration'], true)) {
+            $initialSource = '';
+        }
+        $initialIntegration = max(0, (int) ($_GET['integration'] ?? 0));
+        if ($initialIntegration > 0) {
+            $initialSource = 'integration';
+        }
 
-        render('app/library', $this->baseData('library', '图库', '搜索、查看和整理所有用户上传的图片。', [
+        render('app/library', $this->baseData('library', '媒体库', '搜索、筛选和整理所有图片，包括外部站点接入上传的媒体。', [
             'formats' => $formats,
             'formatLabels' => $labels,
-            'searchPlaceholder' => '按文件名或上传者搜索',
+            'searchPlaceholder' => '按文件名、上传者或接入站点搜索',
             'uploadUrl' => route_url('/app'),
+            'integrations' => $integrations,
+            'showSourceFilter' => true,
+            'initialSource' => $initialSource,
+            'initialIntegration' => $initialIntegration,
             'topbarAction' => [
                 'label' => '上传图片',
                 'href' => route_url('/app'),

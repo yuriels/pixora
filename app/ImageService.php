@@ -23,7 +23,7 @@ final class ImageService
     /**
      * @param array{name?:string,tmp_name?:string,error?:int,size?:int} $file
      */
-    public static function upload(array $file, string $source, ?int $tokenId, string $ip, int $userId): array
+    public static function upload(array $file, string $source, ?int $tokenId, string $ip, int $userId, ?int $integrationId = null): array
     {
         $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($error !== UPLOAD_ERR_OK) {
@@ -58,6 +58,7 @@ final class ImageService
             'user_id' => $userId,
             'source' => $source,
             'token_id' => $tokenId,
+            'integration_id' => $integrationId,
             'ip' => $ip,
         ]);
 
@@ -84,7 +85,12 @@ final class ImageService
 
     public static function find(int $id): ?array
     {
-        return Database::fetch('SELECT * FROM images WHERE id = ?', [$id]);
+        return Database::fetch(
+            'SELECT i.*, g.name AS integration_name
+             FROM images i LEFT JOIN integrations g ON g.id = i.integration_id
+             WHERE i.id = ?',
+            [$id]
+        );
     }
 
     /**
@@ -126,6 +132,13 @@ final class ImageService
             ];
         }
         $storageDriver = (string) ($row['storage_driver'] ?? 'local');
+        $integration = null;
+        if (!empty($row['integration_id'])) {
+            $integration = ['id' => (int) $row['integration_id']];
+            if (array_key_exists('integration_name', $row) && $row['integration_name'] !== null && $row['integration_name'] !== '') {
+                $integration['name'] = (string) $row['integration_name'];
+            }
+        }
         return [
             'id' => (int) $row['id'],
             'url' => image_url($row['storage_path'], $storageDriver),
@@ -140,6 +153,7 @@ final class ImageService
             'thumb_height' => (int) $row['thumb_height'],
             'is_animated' => (bool) $row['is_animated'],
             'source' => $row['source'],
+            'integration' => $integration,
             'created_at' => $row['created_at'],
             'owner' => $owner,
             'links' => self::links($row),
@@ -172,8 +186,8 @@ final class ImageService
             );
         } else {
             $rows = Database::fetchAll(
-                'SELECT i.*, u.username AS owner_username, u.role AS owner_role
-                 FROM images i LEFT JOIN users u ON u.id = i.user_id
+                'SELECT i.*, u.username AS owner_username, u.role AS owner_role, g.name AS integration_name
+                 FROM images i LEFT JOIN users u ON u.id = i.user_id LEFT JOIN integrations g ON g.id = i.integration_id
                  ORDER BY i.created_at DESC, i.id DESC LIMIT ' . $limit
             );
         }
@@ -188,6 +202,11 @@ final class ImageService
         if (!in_array($format, ImageProcessor::supported(), true)) {
             $format = '';
         }
+        $source = strtolower(trim((string) ($filters['source'] ?? '')));
+        if (!in_array($source, ['web', 'api', 'integration'], true)) {
+            $source = '';
+        }
+        $integrationId = max(0, (int) ($filters['integration_id'] ?? 0));
         $sort = (string) ($filters['sort'] ?? 'newest');
         $order = match ($sort) {
             'oldest' => 'i.created_at ASC, i.id ASC',
@@ -205,7 +224,8 @@ final class ImageService
         if ($q !== '') {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q);
             if ($ownerId === null) {
-                $where[] = "(i.original_name LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\')";
+                $where[] = "(i.original_name LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\' OR g.name LIKE ? ESCAPE '\\')";
+                $params[] = '%' . $escaped . '%';
                 $params[] = '%' . $escaped . '%';
                 $params[] = '%' . $escaped . '%';
             } else {
@@ -217,8 +237,16 @@ final class ImageService
             $where[] = 'i.ext = ?';
             $params[] = $format;
         }
+        if ($source !== '') {
+            $where[] = 'i.source = ?';
+            $params[] = $source;
+        }
+        if ($integrationId > 0) {
+            $where[] = 'i.integration_id = ?';
+            $params[] = $integrationId;
+        }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
-        $from = ' FROM images i LEFT JOIN users u ON u.id = i.user_id';
+        $from = ' FROM images i LEFT JOIN users u ON u.id = i.user_id LEFT JOIN integrations g ON g.id = i.integration_id';
 
         $perPage = max(1, min(48, (int) ($filters['per_page'] ?? 24)));
         $page = max(1, (int) ($filters['page'] ?? 1));
@@ -228,7 +256,7 @@ final class ImageService
         $offset = ($page - 1) * $perPage;
 
         $rows = Database::fetchAll(
-            'SELECT i.*, u.username AS owner_username, u.role AS owner_role' . $from . $whereSql . ' ORDER BY ' . $order . ' LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            'SELECT i.*, u.username AS owner_username, u.role AS owner_role, g.name AS integration_name' . $from . $whereSql . ' ORDER BY ' . $order . ' LIMIT ' . $perPage . ' OFFSET ' . $offset,
             $params
         );
 

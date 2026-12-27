@@ -44,7 +44,7 @@ $values = array_merge([
     'update_source_mode' => 'auto',
     'admin_theme' => 'ink',
     'admin_sidebar_style' => 'floating',
-    'admin_sidebar_color' => 'auto',
+    'admin_sidebar_color' => 'glass',
 ], is_array($values ?? null) ? $values : []);
 $adminTheme = (string) ($values['admin_theme'] ?? 'ink');
 $adminSidebarStyle = (string) ($values['admin_sidebar_style'] ?? 'floating');
@@ -941,7 +941,7 @@ $adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'glass');
                 <span class="panel-icon"><?= icon('key') ?></span>
                 <div>
                     <h2>API 令牌</h2>
-                    <p>给脚本、PicGo 或 ShareX 一类工具使用。令牌只能上传，不能管理或删除已有图片，上传的图片归属创建令牌的管理员。</p>
+                    <p>给脚本、PicGo 或 ShareX 一类工具使用。令牌只能上传，不能管理或删除已有图片，上传的图片归属创建令牌的管理员。需要让其他网站接入并把图片自动存入媒体库？前往 <a class="text-link" href="<?= e(route_url('/app/integrations')) ?>">接入系统</a>。</p>
                 </div>
             </header>
 
@@ -998,7 +998,7 @@ $adminSidebarColor = (string) ($values['admin_sidebar_color'] ?? 'glass');
             <?php else: ?>
                 <div class="empty-inline empty-inline-left">
                     <span class="empty-glyph"><?= icon('key') ?></span>
-                    <p>还没有 API 令牌。创建一个之后，就可以用 curl 或其他工具直接上传。</p>
+                    <p>还没有 API 令牌。创建一个之后，就可以用 curl 或其他工具直接上传；外部网站接入请使用 <a class="text-link" href="<?= e(route_url('/app/integrations')) ?>">接入系统</a>。</p>
                 </div>
             <?php endif; ?>
 

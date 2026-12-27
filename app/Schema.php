@@ -7,7 +7,7 @@ use PDO;
 
 final class Schema
 {
-    public const VERSION = 6;
+    public const VERSION = 7;
 
     public static function migrate(PDO $pdo): void
     {
@@ -54,7 +54,20 @@ final class Schema
                 is_animated INTEGER NOT NULL DEFAULT 0,
                 source TEXT NOT NULL DEFAULT 'web',
                 token_id INTEGER,
+                integration_id INTEGER,
                 ip TEXT,
+                created_at TEXT NOT NULL
+            )",
+            "CREATE TABLE IF NOT EXISTS integrations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                name TEXT NOT NULL,
+                site_url TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                token_hash TEXT NOT NULL UNIQUE,
+                prefix TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active',
+                last_used_at TEXT,
                 created_at TEXT NOT NULL
             )",
             "CREATE TABLE IF NOT EXISTS api_tokens (
@@ -102,6 +115,7 @@ final class Schema
 
         self::ensureColumn($pdo, 'images', 'user_id', 'INTEGER');
         self::ensureColumn($pdo, 'images', 'storage_driver', "TEXT NOT NULL DEFAULT 'local'");
+        self::ensureColumn($pdo, 'images', 'integration_id', 'INTEGER');
         self::ensureColumn($pdo, 'api_tokens', 'user_id', 'INTEGER');
 
         $indexes = [
@@ -109,6 +123,8 @@ final class Schema
             "CREATE INDEX IF NOT EXISTS idx_images_ext ON images (ext)",
             "CREATE INDEX IF NOT EXISTS idx_images_sha ON images (sha256)",
             "CREATE INDEX IF NOT EXISTS idx_images_user ON images (user_id, created_at DESC, id DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_images_integration ON images (integration_id, created_at DESC, id DESC)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_integrations_name ON integrations (name COLLATE NOCASE)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users (email)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_github ON users (github_id)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_iam ON users (iam_issuer, iam_id)",
@@ -135,12 +151,13 @@ final class Schema
             }
         }
 
-        // 1.3.0 曾在安装时写入公共默认镜像 cc.origir.com；1.3.1 起默认关闭国内镜像，
+        // 1.3.0 曾在安装时写入公共默认镜像；1.3.1 起默认关闭国内镜像，
         // 升级时清理这个出厂默认值（管理员自行填写的其他镜像地址保留）。
         if ($previousVersion > 0 && $previousVersion < 4) {
             $mirrorUrl = $pdo->query("SELECT value FROM settings WHERE key = 'update_mirror_url'")->fetchColumn();
             $normalized = is_string($mirrorUrl) ? rtrim(trim($mirrorUrl), '/') : '';
-            if ($normalized === '' || $normalized === 'https://cc.origir.com') {
+            $legacyDefaultMirrorHash = '6500a4a807fa3e576ac74c5812b4224eefca3b3f6dd299a2f22b93ff2e43d1f0';
+            if ($normalized === '' || hash_equals($legacyDefaultMirrorHash, hash('sha256', $normalized))) {
                 $pdo->exec("DELETE FROM settings WHERE key IN ('update_use_mirror', 'update_mirror_url')");
             }
         }

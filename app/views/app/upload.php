@@ -13,7 +13,7 @@ foreach ($formats as $format) {
 }
 $accept = implode(',', $acceptParts);
 $libraryHref = $libraryUrl ?? route_url('/app/library');
-$libraryLabel = $libraryLinkLabel ?? '打开图库';
+$libraryLabel = $libraryLinkLabel ?? '打开媒体库';
 ?>
 <?= $introHtml ?? '' ?>
 <section class="upload-layout">
@@ -59,7 +59,7 @@ $libraryLabel = $libraryLinkLabel ?? '打开图库';
         <div class="section-head">
             <div>
                 <h2 class="section-title">最近上传</h2>
-                <p class="section-sub">最近上传的图片会显示在这里。</p>
+                <p class="section-sub">最近上传或接入站点同步的图片会显示在这里。</p>
             </div>
             <a class="text-link" href="<?= e($libraryHref) ?>"><?= e($libraryLabel) ?> <?= icon('arrow-right') ?></a>
         </div>

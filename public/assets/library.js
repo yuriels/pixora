@@ -13,6 +13,8 @@
     var searchInput = document.querySelector('[data-library-search]');
     var formatButtons = Array.prototype.slice.call(document.querySelectorAll('[data-format-filter]'));
     var sortSelect = document.querySelector('[data-library-sort]');
+    var sourceSelect = document.querySelector('[data-library-source]');
+    var headEl = document.querySelector('.library-head');
     var countEl = document.querySelector('[data-library-count]');
     var selectPageBtn = document.querySelector('[data-select-page]');
     var emptyEl = document.querySelector('[data-library-empty]');
@@ -52,6 +54,8 @@
     var state = {
         q: '',
         format: '',
+        source: '',
+        integrationId: 0,
         sort: 'newest',
         page: 1,
         pages: 1,
@@ -64,6 +68,41 @@
         detailId: null,
         failed: false
     };
+
+    function applySourceValue(value) {
+        var parts = String(value || '').split(':');
+        var source = parts[0] || '';
+        var integrationId = parts[1] ? parseInt(parts[1], 10) || 0 : 0;
+        if (['web', 'api', 'integration'].indexOf(source) === -1) {
+            source = '';
+            integrationId = 0;
+        }
+        state.source = source;
+        state.integrationId = source === 'integration' ? integrationId : 0;
+    }
+
+    (function initSourceFilter() {
+        if (!sourceSelect) {
+            applySourceValue('');
+            return;
+        }
+        var initialSource = headEl ? (headEl.getAttribute('data-library-initial-source') || '') : '';
+        var initialIntegration = headEl ? parseInt(headEl.getAttribute('data-library-initial-integration') || '0', 10) || 0 : 0;
+        var hasOption = function (value) {
+            return Array.prototype.some.call(sourceSelect.options, function (option) {
+                return option.value === value;
+            });
+        };
+        var initialValue = initialIntegration > 0 ? 'integration:' + initialIntegration : initialSource;
+        if (initialValue && !hasOption(initialValue)) {
+            initialValue = (initialIntegration > 0 || initialSource === 'integration') ? 'integration' : initialSource;
+        }
+        if (initialValue && !hasOption(initialValue)) {
+            initialValue = '';
+        }
+        sourceSelect.value = initialValue;
+        applySourceValue(sourceSelect.value);
+    })();
 
     function icon(name) {
         return '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
@@ -101,9 +140,14 @@
 
     function cardHtml(item) {
         var selected = state.selected.has(item.id);
-        var ownerTag = (cfg.showOwner && item.owner && item.owner.username)
-            ? '<span class="photo-owner" title="上传者">@' + esc(item.owner.username) + (item.owner.role === 'admin' ? ' · 管理员' : '') + '</span>'
-            : '';
+        var ownerTag = '';
+        if (item.integration && item.integration.name) {
+            ownerTag = '<span class="photo-owner photo-integration" title="接入站点">接入 · ' + esc(item.integration.name) + '</span>';
+        } else if (item.source === 'integration') {
+            ownerTag = '<span class="photo-owner photo-integration" title="接入站点">接入媒体</span>';
+        } else if (cfg.showOwner && item.owner && item.owner.username) {
+            ownerTag = '<span class="photo-owner" title="上传者">@' + esc(item.owner.username) + (item.owner.role === 'admin' ? ' · 管理员' : '') + '</span>';
+        }
         return '<article class="photo-card' + (selected ? ' is-selected' : '') + '" data-id="' + item.id + '">' +
             '<label class="photo-check" title="选择这张图片">' +
                 '<input type="checkbox" data-select aria-label="选择 ' + esc(item.original_name) + '"' + (selected ? ' checked' : '') + '>' +
@@ -138,11 +182,12 @@
     }
 
     function updateSummary() {
+        var hasFilter = !!(state.q || state.format || state.source);
         grid.classList.toggle('is-sparse', state.items.length > 0 && state.items.length <= 3);
         if (state.failed) {
-            countEl.textContent = '图库读取失败';
+            countEl.textContent = '媒体库读取失败';
         } else if (state.total === 0) {
-            countEl.textContent = (state.q || state.format) ? '没有找到匹配的图片' : '图库还是空的';
+            countEl.textContent = hasFilter ? '没有找到匹配的媒体' : '媒体库还是空的';
         } else if (state.items.length < state.total) {
             countEl.textContent = '共 ' + state.total + ' 张图片，已显示 ' + state.items.length + ' 张';
         } else {
@@ -154,14 +199,14 @@
         grid.hidden = isEmpty;
         if (isEmpty) {
             if (state.failed) {
-                emptyTitle.textContent = '没能读取图库';
+                emptyTitle.textContent = '没能读取媒体库';
                 emptyText.textContent = '请检查网络连接，或者刷新页面再试一次。';
-            } else if (state.q || state.format) {
-                emptyTitle.textContent = '没有找到匹配的图片';
-                emptyText.textContent = '换一个关键词或格式筛选试试，也可以直接上传新的图片。';
+            } else if (hasFilter) {
+                emptyTitle.textContent = '没有找到匹配的媒体';
+                emptyText.textContent = '换一个关键词、格式或来源筛选试试，也可以直接上传新的图片。';
             } else {
-                emptyTitle.textContent = '图库还是空的';
-                emptyText.textContent = '上传后图片会显示在这里。';
+                emptyTitle.textContent = '媒体库还是空的';
+                emptyText.textContent = '上传图片或接入站点同步后会显示在这里。';
             }
         }
         loadMoreBtn.hidden = isEmpty || state.page >= state.pages;
@@ -197,6 +242,12 @@
         }
         if (state.format) {
             params.set('format', state.format);
+        }
+        if (state.source) {
+            params.set('source', state.source);
+        }
+        if (state.integrationId) {
+            params.set('integration_id', String(state.integrationId));
         }
         return params.toString();
     }
@@ -375,16 +426,21 @@
             '</button>';
         }).join('');
 
+        var sourceLabel = item.source === 'api'
+            ? 'API 令牌'
+            : item.source === 'integration'
+                ? ('接入站点' + (item.integration && item.integration.name ? ' · ' + item.integration.name : ''))
+                : '网页上传';
         var facts = [
             ['文件名', item.original_name],
             ['格式', extLabel(item.ext)],
             ['尺寸', item.width + ' × ' + item.height + ' 像素'],
             ['大小', fmtBytes(item.size)],
             ['上传时间', item.created_at],
-            ['上传来源', item.source === 'api' ? 'API 令牌' : '网页上传'],
+            ['上传来源', sourceLabel],
             ['图片编号', '#' + item.id]
         ];
-        if (cfg.showOwner && item.owner && item.owner.username) {
+        if (cfg.showOwner && item.owner && item.owner.username && item.source !== 'integration') {
             facts.splice(5, 0, ['上传者', '@' + item.owner.username + (item.owner.role === 'admin' ? '（管理员）' : '')]);
         }
         detailFacts.innerHTML = facts.map(function (pair) {
@@ -624,6 +680,17 @@
         state.sort = sortSelect.value || 'newest';
         load(true);
     });
+
+    if (sourceSelect) {
+        sourceSelect.addEventListener('change', function () {
+            var value = sourceSelect.value || '';
+            var previous = state.integrationId > 0 ? 'integration:' + state.integrationId : state.source;
+            applySourceValue(value);
+            if (value !== previous) {
+                load(true);
+            }
+        });
+    }
 
     var searchTimer = null;
     searchInput.addEventListener('input', function () {

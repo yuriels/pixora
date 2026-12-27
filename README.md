@@ -15,14 +15,15 @@
 
 - **多用户**：单管理员 + 多普通用户，图片按账号隔离；管理员使用 `/app`，普通用户使用 `/u`。
 - **上传处理**：点击选择、拖拽、`Ctrl + V` 粘贴、多文件队列；支持 JPG / PNG / WebP / GIF，真实类型双重校验，重新编码清除元数据并生成缩略图。
-- **图库**：瀑布流浏览、搜索、格式筛选、排序、详情与批量删除；复制原图/缩略图直链、Markdown、HTML、BBCode。
+- **媒体库**：瀑布流浏览、搜索、格式与来源筛选、排序、详情与批量删除；复制原图/缩略图直链、Markdown、HTML、BBCode。
+- **接入系统**：为外部站点创建独立接入令牌；博客等站点可在服务端通过 API 上传头图与正文图片，自动归档到媒体库并按来源站点分组管理。
 - **登录方式**：账号密码、邮箱验证码、GitHub OAuth、IAM（OpenID Connect），后台独立开关。
 - **IAM / OIDC**：填写 Issuer URL、Client ID、Client Secret 即可接入；自动 Discovery、授权码 + PKCE（S256）、RS256 ID Token 验签与 UserInfo；支持绑定及开放注册时自动建号。
 - **云存储**：OSS、COS、Kodo、又拍云与 S3 兼容存储，原生 HTTP 签名直传，无厂商 SDK；每张图片记录自己的存储位置，切换不影响旧图片。
 - **账户中心**：头像（自动裁剪 256×256，优先 WebP）、邮箱、密码、GitHub / IAM 绑定。
 - **后台外观**：四套后台主题；侧栏支持圆角悬浮（默认）与直角贴边，默认毛玻璃白配色，另有 8 套配色可选；内容区卡片采用半透明磨砂效果。
 - **运维**：完整备份/恢复、后台自动更新、更新前自动备份、失败自动回滚；更新源支持双源自动选择、仅 GitHub 或仅自建镜像。
-- **API**：Bearer Token 调用 `POST /api/v1/upload` 脚本上传。
+- **API**：Bearer Token 调用 `POST /api/v1/upload` 脚本上传；接入站点令牌可使用上传、列表与删除媒体接口。
 - **零外部依赖**：CSS、JS、图标与字体全部本地分发，无构建步骤。
 
 ## 环境要求
@@ -115,6 +116,17 @@ Apache 将 `DocumentRoot` 指向 `public/` 并启用 `mod_rewrite` 即可；兼�
 - 使用兼容链接时回调地址会带 `index.php?r=...`，请完整复制设置页显示的地址。IAM 的生产环境服务地址需使用 HTTPS（本机调试可用 `127.0.0.1` / `localhost`）。
 - 账户中心 `/u/account`：头像、邮箱、密码与第三方账号绑定；`/app/users`：用户来源、状态、占用与停用/删除。
 
+### 接入系统与媒体库
+
+进入 **接入系统** 创建外部站点（如博客主站），系统会生成一次性接入令牌（前缀 `pxi_`，数据库只保存 SHA-256 哈希）。外部站点在自己的服务端调用接口上传图片，成功后图片自动进入 **媒体库**，并标记来源站点；在媒体库中可按来源筛选、搜索、复制链接或批量删除。
+
+- 上传：`POST /api/v1/media`，`multipart/form-data`，文件字段名 `file`，请求头 `Authorization: Bearer pxi_…`。
+- 列表：`GET /api/v1/media`，只返回该接入令牌上传的媒体，支持 `q`、`format`、`sort`、`page`、`per_page`。
+- 删除：`DELETE /api/v1/media/{id}`，只能删除该接入令牌上传的媒体。
+- 每个接入令牌每小时最多上传 120 张；停用站点或轮换令牌后旧令牌立即失效；删除站点不会删除已上传的媒体。
+- 接入令牌只应保存在外部站点的服务端，不要写入浏览器前端或公开仓库。可直接参考 [`examples/pixora-upload.php`](examples/pixora-upload.php) 中的 `pixora_upload()` 示例。
+- 兼容链接模式下接口地址为 `/index.php?r=%2Fapi%2Fv1%2Fmedia`，接入系统页面会显示完整地址。
+
 ### 云存储
 
 管理员进入 **设置 → 云存储** 选择驱动、填写凭据并点击 **测试连接**：
@@ -148,9 +160,11 @@ Apache 将 `DocumentRoot` 指向 `public/` 并启用 `mod_rewrite` 即可；兼�
 
 **1.7.0 升级说明**：新增毛玻璃白侧栏配色并设为默认，右侧内容区卡片改为毛玻璃效果；已保存过后台外观设置的站点保持原侧栏配色，可在 **设置 → 后台外观** 中切换为「毛玻璃白」。
 
+**1.8.0 升级说明**：新增接入系统与媒体库来源筛选，首次访问会自动创建 `integrations` 表并为 `images` 补齐 `integration_id` 列与索引；已有图片不受影响，原「图库」更名为「媒体库」。
+
 ## API
 
-在 **设置 → API 令牌** 创建令牌（明文仅显示一次，数据库只存 SHA-256 哈希）。令牌只能上传，不能列出或删除图片。
+在 **设置 → API 令牌** 创建个人 API 令牌（前缀 `pxr_`，明文仅显示一次，数据库只存 SHA-256 哈希）。令牌只能上传，不能列出或删除图片；需要让外部网站接入并管理自己的媒体，请使用 **接入系统** 的 `pxi_` 令牌。
 
 ```bash
 curl -X POST "https://img.example.com/api/v1/upload" \
@@ -163,13 +177,16 @@ curl -X POST "https://img.example.com/api/v1/upload" \
 
 | 接口 | 说明 |
 |---|---|
-| `POST /api/v1/upload` | 上传图片（令牌或网页会话） |
+| `POST /api/v1/upload` | 上传图片（`pxr_` API 令牌、`pxi_` 接入令牌或网页会话） |
+| `POST /api/v1/media` | 接入令牌上传图片到媒体库（字段 `file`） |
+| `GET /api/v1/media` | 接入令牌列出本站点上传的媒体 |
+| `DELETE /api/v1/media/{id}` | 接入令牌删除本站点上传的媒体 |
 | `GET /api/v1/stats` | 当前账号图片数量与占用 |
-| `GET /api/v1/images` | 图片列表（管理员全部，普通用户仅自己） |
+| `GET /api/v1/images` | 图片列表（管理员全部，普通用户仅自己，支持来源筛选） |
 | `DELETE /api/v1/images/{id}` | 删除单张图片 |
 | `POST /api/v1/images/batch-delete` | 批量删除图片 |
 
-列表与删除接口使用网页登录会话并校验 CSRF；令牌仅用于上传。兼容链接模式下接口地址为 `/index.php?r=%2Fapi%2Fv1%2Fupload`。
+网页会话接口使用登录会话并校验 CSRF；`pxr_` 令牌仅用于上传；`pxi_` 接入令牌只能操作自己站点上传的媒体。兼容链接模式下接口地址为 `/index.php?r=%2Fapi%2Fv1%2Fupload`（媒体接口为 `/index.php?r=%2Fapi%2Fv1%2Fmedia`）。
 
 ## 备份与安全
 
@@ -225,7 +242,7 @@ php dev/make-samples.php /tmp/pixora-samples
 
 访问 `http://127.0.0.1:8130/install` 完成安装。
 
-**发布新版本**：更新 `app/bootstrap.php` 的 `PIXORA_VERSION` → 提交并创建同名标签（如 `v1.7.0`）→ 运行 `php dev/package.php` 生成 `pixora-<版本>.zip` → 创建正式 Release 并上传附件（不要勾选 Pre-release）。发布包顶层目录为 `pixora/`，不含配置、数据库、备份与用户图片；包内版本号必须与标签一致。若使用镜像，请同步发布包。
+**发布新版本**：更新 `app/bootstrap.php` 的 `PIXORA_VERSION` → 提交并创建同名标签（如 `v1.8.0`）→ 运行 `php dev/package.php` 生成 `pixora-<版本>.zip` → 创建正式 Release 并上传附件（不要勾选 Pre-release）。发布包顶层目录为 `pixora/`，不含配置、数据库、备份与用户图片；包内版本号必须与标签一致。若使用镜像，请同步发布包。
 
 ## 目录结构
 
@@ -233,10 +250,11 @@ php dev/make-samples.php /tmp/pixora-samples
 pixora/
 ├─ public/                 # 站点根目录：index.php、assets/、uploads/
 ├─ app/
-│  ├─ Controllers/         # 安装、认证、OAuth / IAM、上传、图库、设置、维护
+│  ├─ Controllers/         # 安装、认证、OAuth / IAM、上传、媒体库、接入系统、设置、维护
 │  ├─ views/               # 服务端渲染模板
 │  ├─ Storage/             # 本地 / OSS / COS / 七牛 / 又拍云 / S3
 │  ├─ ImageProcessor.php   # 校验、方向校正、重编码、缩略图
+│  ├─ IntegrationService.php # 接入令牌、来源校验与归属
 │  ├─ StorageService.php   # 存储驱动与云端写入
 │  ├─ Iam.php / GitHub.php # OIDC 与 GitHub OAuth
 │  ├─ UpdateService.php    # 更新检测、校验与自动更新
@@ -245,6 +263,7 @@ pixora/
 ├─ config/                 # 安装生成的配置与安装锁（不纳入版本库）
 ├─ data/                   # SQLite、日志、临时文件、备份与缓存（不纳入版本库）
 ├─ dev/                    # 本地路由、打包脚本
+├─ examples/               # 外部站点接入示例
 └─ README.md
 ```
 
@@ -254,7 +273,7 @@ pixora/
 
 ## 参与贡献
 
-欢迎提交 Issue 或 Pull Request。反馈时请说明 PHP 版本、Web 服务器、部署方式与复现步骤；提交前请本地回归安装、升级、上传、图库与 API，遵循现有代码风格，且不要提交 `config/config.php`、`data/`、`public/uploads/` 用户文件或任何密钥。
+欢迎提交 Issue 或 Pull Request。反馈时请说明 PHP 版本、Web 服务器、部署方式与复现步骤；提交前请本地回归安装、升级、上传、媒体库、接入系统与 API，遵循现有代码风格，且不要提交 `config/config.php`、`data/`、`public/uploads/` 用户文件或任何密钥。
 
 ## 许可证与第三方资源
 

@@ -8,7 +8,9 @@ use Pixora\Controllers\AppController;
 use Pixora\Controllers\AuthController;
 use Pixora\Controllers\ImageController;
 use Pixora\Controllers\InstallController;
+use Pixora\Controllers\IntegrationController;
 use Pixora\Controllers\MaintenanceController;
+use Pixora\Controllers\MediaController;
 use Pixora\Controllers\OAuthController;
 use Pixora\Controllers\SettingsController;
 use Pixora\Controllers\UploadController;
@@ -162,6 +164,17 @@ final class Application
             (new AppController())->libraryPage();
             return;
         }
+        if ($path === '/app/integrations') {
+            $controller = new IntegrationController();
+            if ($method === 'GET') {
+                $controller->index();
+                return;
+            }
+            if ($method === 'POST') {
+                $controller->update();
+                return;
+            }
+        }
         if ($path === '/app/users' && $method === 'GET') {
             (new AdminUserController())->index();
             return;
@@ -206,6 +219,20 @@ final class Application
             }
         }
 
+        if ($path === '/api/v1/media') {
+            if ($method === 'POST') {
+                (new UploadController())->upload();
+                return;
+            }
+            if ($method === 'GET') {
+                (new MediaController())->index();
+                return;
+            }
+        }
+        if (preg_match('~^/api/v1/media/(\d+)$~', $path, $matches) && $method === 'DELETE') {
+            (new MediaController())->delete((int) $matches[1]);
+            return;
+        }
         if ($path === '/api/v1/upload' && $method === 'POST') {
             (new UploadController())->upload();
             return;

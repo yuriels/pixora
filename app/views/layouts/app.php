@@ -17,6 +17,7 @@ $jsConfig = array_merge([
     'routes' => [
         'app' => route_url('/app'),
         'library' => route_url('/app/library'),
+        'integrations' => route_url('/app/integrations'),
         'users' => route_url('/app/users'),
         'settings' => route_url('/app/settings'),
         'account' => route_url('/u/account'),
@@ -25,6 +26,7 @@ $jsConfig = array_merge([
         'stats' => route_url('/api/v1/stats'),
         'images' => route_url('/api/v1/images'),
         'batchDelete' => route_url('/api/v1/images/batch-delete'),
+        'media' => route_url('/api/v1/media'),
     ],
     'maxUploadMb' => max(1, min((int) setting('max_upload_mb', 10), php_upload_limit_mb())),
     'allowedFormats' => \Pixora\ImageService::allowedFormats(),
@@ -33,7 +35,8 @@ $jsConfig = array_merge([
 ], $jsConfig ?? []);
 $navItems = [
     ['key' => 'upload', 'label' => '上传', 'href' => route_url('/app'), 'icon' => 'upload'],
-    ['key' => 'library', 'label' => '图库', 'href' => route_url('/app/library'), 'icon' => 'image'],
+    ['key' => 'library', 'label' => '媒体库', 'href' => route_url('/app/library'), 'icon' => 'image'],
+    ['key' => 'integrations', 'label' => '接入系统', 'href' => route_url('/app/integrations'), 'icon' => 'globe'],
     ['key' => 'users', 'label' => '用户', 'href' => route_url('/app/users'), 'icon' => 'users', 'count' => $navUserCount],
     ['key' => 'settings', 'label' => '设置', 'href' => route_url('/app/settings'), 'icon' => 'settings'],
 ];

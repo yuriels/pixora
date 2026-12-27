@@ -21,6 +21,7 @@ final class ImageController
             'source' => $_GET['source'] ?? '',
             'integration_id' => $_GET['integration_id'] ?? 0,
         ], $this->ownerScope());
+        $result['source_counts'] = ImageService::sourceCounts($this->ownerScope());
         json_ok($result);
     }
 

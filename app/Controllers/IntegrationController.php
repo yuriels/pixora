@@ -26,12 +26,31 @@ final class IntegrationController
              FROM integrations g
              ORDER BY g.id DESC"
         );
+        // 每个接入项目只取最近 4 张媒体作为卡片预览，避免把整库图片读入内存。
+        $previewRows = Database::fetchAll(
+            "SELECT id, integration_id, original_name, thumb_path, storage_path, storage_driver FROM (
+                SELECT i.id, i.integration_id, i.original_name, i.thumb_path, i.storage_path, i.storage_driver,
+                       ROW_NUMBER() OVER (PARTITION BY i.integration_id ORDER BY i.created_at DESC, i.id DESC) AS rn
+                FROM images i
+                WHERE i.integration_id IS NOT NULL
+            ) WHERE rn <= 4"
+        );
+        $previews = [];
+        foreach ($previewRows as $row) {
+            $id = (int) $row['integration_id'];
+            $previews[$id][] = [
+                'name' => (string) $row['original_name'],
+                'thumb_url' => image_url($row['thumb_path'] ?: $row['storage_path'], (string) ($row['storage_driver'] ?? 'local')),
+            ];
+        }
         $activeCount = 0;
-        foreach ($integrations as $integration) {
+        foreach ($integrations as &$integration) {
             if (($integration['status'] ?? '') === 'active') {
                 $activeCount++;
             }
+            $integration['preview_media'] = $previews[(int) $integration['id']] ?? [];
         }
+        unset($integration);
         $mediaStats = Database::fetch(
             "SELECT COUNT(*) AS c, COALESCE(SUM(size + thumb_size), 0) AS b, MAX(created_at) AS last_at
              FROM images WHERE source = 'integration'"

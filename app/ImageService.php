@@ -269,6 +269,50 @@ final class ImageService
         ];
     }
 
+    /**
+     * 按来源与接入项目统计图片数量，用于媒体库分组与来源标签计数。
+     *
+     * @return array{total:int,web:int,api:int,integration:int,integrations:array<string,int>}
+     */
+    public static function sourceCounts(?int $ownerId = null): array
+    {
+        $sql = 'SELECT i.source, i.integration_id, COUNT(*) AS c FROM images i';
+        $params = [];
+        if ($ownerId !== null) {
+            $sql .= ' WHERE i.user_id = ?';
+            $params[] = $ownerId;
+        }
+        $sql .= ' GROUP BY i.source, i.integration_id';
+
+        $counts = [
+            'total' => 0,
+            'web' => 0,
+            'api' => 0,
+            'integration' => 0,
+            'integrations' => [],
+        ];
+        foreach (Database::fetchAll($sql, $params) as $row) {
+            $count = (int) ($row['c'] ?? 0);
+            $source = (string) ($row['source'] ?? 'web');
+            $integrationId = (int) ($row['integration_id'] ?? 0);
+            $counts['total'] += $count;
+            if ($source === 'api') {
+                $counts['api'] += $count;
+            } elseif ($source === 'integration' || $integrationId > 0) {
+                if ($source === 'integration') {
+                    $counts['integration'] += $count;
+                }
+                if ($integrationId > 0) {
+                    $key = (string) $integrationId;
+                    $counts['integrations'][$key] = ($counts['integrations'][$key] ?? 0) + $count;
+                }
+            } else {
+                $counts['web'] += $count;
+            }
+        }
+        return $counts;
+    }
+
     public static function stats(?int $ownerId = null): array
     {
         $todayStart = date('Y-m-d 00:00:00');

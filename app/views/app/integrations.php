@@ -176,6 +176,26 @@ $phpSnippet = str_replace('__ENDPOINT__', $mediaEndpoint, $phpSnippet);
                             <dd><?= e(!empty($integration['last_media_at']) ? format_datetime((string) $integration['last_media_at']) : '暂无媒体') ?></dd>
                         </div>
                     </dl>
+                    <?php $previewMedia = is_array($integration['preview_media'] ?? null) ? $integration['preview_media'] : []; ?>
+                    <div class="integration-media">
+                        <div class="integration-media-head">
+                            <span><?= icon('image') ?>项目媒体 · 最近上传</span>
+                            <?php if ($mediaCountCell > 0): ?>
+                                <a class="text-link" href="<?= e($siteMediaUrl) ?>">查看全部 <?= e(number_format($mediaCountCell)) ?> 张</a>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($previewMedia): ?>
+                            <div class="integration-media-grid">
+                                <?php foreach ($previewMedia as $media): ?>
+                                    <a class="integration-media-thumb" href="<?= e($siteMediaUrl) ?>" title="<?= e($media['name']) ?>">
+                                        <img src="<?= e($media['thumb_url']) ?>" alt="<?= e($media['name']) ?>" loading="lazy" decoding="async">
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else: ?>
+                            <p class="integration-media-empty">该项目还没有上传媒体，外部站点调用上传接口后会显示在这里。</p>
+                        <?php endif; ?>
+                    </div>
                     <div class="integration-actions">
                         <a class="btn btn-ghost btn-sm" href="<?= e($siteMediaUrl) ?>"><?= icon('image') ?>查看媒体</a>
                         <form method="post" action="<?= e($actionUrl) ?>">

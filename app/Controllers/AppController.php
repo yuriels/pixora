@@ -43,7 +43,8 @@ final class AppController
         $this->requireAdmin();
         $formats = ImageService::allowedFormats();
         $labels = ['jpg' => 'JPG', 'png' => 'PNG', 'webp' => 'WebP', 'gif' => 'GIF'];
-        $integrations = Database::fetchAll('SELECT id, name, status FROM integrations ORDER BY name COLLATE NOCASE ASC');
+        $integrations = Database::fetchAll('SELECT id, name, status FROM integrations ORDER BY id ASC');
+        $sourceCounts = ImageService::sourceCounts(null);
         $initialSource = strtolower(trim((string) ($_GET['source'] ?? '')));
         if (!in_array($initialSource, ['web', 'api', 'integration'], true)) {
             $initialSource = '';
@@ -59,6 +60,7 @@ final class AppController
             'searchPlaceholder' => '按文件名、上传者或接入站点搜索',
             'uploadUrl' => route_url('/app'),
             'integrations' => $integrations,
+            'sourceCounts' => $sourceCounts,
             'showSourceFilter' => true,
             'initialSource' => $initialSource,
             'initialIntegration' => $initialIntegration,

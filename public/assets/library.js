@@ -13,7 +13,9 @@
     var searchInput = document.querySelector('[data-library-search]');
     var formatButtons = Array.prototype.slice.call(document.querySelectorAll('[data-format-filter]'));
     var sortSelect = document.querySelector('[data-library-sort]');
-    var sourceSelect = document.querySelector('[data-library-source]');
+    var sourceTabs = document.querySelector('[data-library-sources]');
+    var sourceButtons = sourceTabs ? Array.prototype.slice.call(sourceTabs.querySelectorAll('[data-source-tab]')) : [];
+    var hasSourceFilter = !!sourceTabs;
     var headEl = document.querySelector('.library-head');
     var countEl = document.querySelector('[data-library-count]');
     var selectPageBtn = document.querySelector('[data-select-page]');
@@ -51,6 +53,24 @@
         bbcode: 'BBCode'
     };
 
+    var initialCounts = { total: 0, web: 0, api: 0, integration: 0, integrations: {} };
+    if (headEl) {
+        try {
+            var parsedCounts = JSON.parse(headEl.getAttribute('data-library-counts') || 'null');
+            if (parsedCounts && typeof parsedCounts === 'object') {
+                initialCounts = {
+                    total: Number(parsedCounts.total) || 0,
+                    web: Number(parsedCounts.web) || 0,
+                    api: Number(parsedCounts.api) || 0,
+                    integration: Number(parsedCounts.integration) || 0,
+                    integrations: parsedCounts.integrations && typeof parsedCounts.integrations === 'object' ? parsedCounts.integrations : {}
+                };
+            }
+        } catch (error) {
+            initialCounts = { total: 0, web: 0, api: 0, integration: 0, integrations: {} };
+        }
+    }
+
     var state = {
         q: '',
         format: '',
@@ -61,6 +81,7 @@
         pages: 1,
         perPage: 24,
         total: 0,
+        counts: initialCounts,
         items: [],
         selected: new Set(),
         loading: false,
@@ -70,7 +91,8 @@
     };
 
     function applySourceValue(value) {
-        var parts = String(value || '').split(':');
+        var text = String(value || '');
+        var parts = text.split(':');
         var source = parts[0] || '';
         var integrationId = parts[1] ? parseInt(parts[1], 10) || 0 : 0;
         if (['web', 'api', 'integration'].indexOf(source) === -1) {
@@ -81,27 +103,99 @@
         state.integrationId = source === 'integration' ? integrationId : 0;
     }
 
+    function sourceValue() {
+        return state.source === 'integration' && state.integrationId > 0 ? 'integration:' + state.integrationId : state.source;
+    }
+
+    function findSourceButton(value) {
+        for (var i = 0; i < sourceButtons.length; i++) {
+            if (sourceButtons[i].getAttribute('data-source-tab') === value) {
+                return sourceButtons[i];
+            }
+        }
+        return null;
+    }
+
+    function sourceLabel(value) {
+        var button = findSourceButton(value);
+        if (!button) {
+            return '';
+        }
+        var label = button.querySelector('.source-tab-label');
+        return label ? label.textContent : '';
+    }
+
+    function formatCount(count) {
+        return Number(count || 0).toLocaleString('zh-CN');
+    }
+
+    function setActiveSourceTab(value) {
+        sourceButtons.forEach(function (button) {
+            var active = button.getAttribute('data-source-tab') === value;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
+
+    function updateSourceTabs() {
+        if (!sourceTabs) {
+            return;
+        }
+        var counts = state.counts || {};
+        sourceButtons.forEach(function (button) {
+            var value = button.getAttribute('data-source-tab') || '';
+            var countElInTab = button.querySelector('[data-source-count]');
+            if (!countElInTab) {
+                return;
+            }
+            var count = 0;
+            if (value === '') {
+                count = Number(counts.total) || 0;
+            } else if (value === 'web' || value === 'api' || value === 'integration') {
+                count = Number(counts[value]) || 0;
+            } else if (value.indexOf('integration:') === 0) {
+                var id = value.slice('integration:'.length);
+                count = Number(counts.integrations && counts.integrations[id]) || 0;
+            }
+            countElInTab.textContent = formatCount(count);
+        });
+    }
+
+    function syncSourceUrl() {
+        if (!hasSourceFilter || !window.history || !window.history.replaceState) {
+            return;
+        }
+        var url = new URL(window.location.href);
+        if (state.source === 'integration' && state.integrationId > 0) {
+            url.searchParams.set('integration', String(state.integrationId));
+            url.searchParams.delete('source');
+        } else if (state.source) {
+            url.searchParams.set('source', state.source);
+            url.searchParams.delete('integration');
+        } else {
+            url.searchParams.delete('integration');
+            url.searchParams.delete('source');
+        }
+        window.history.replaceState(null, '', url.toString());
+    }
+
     (function initSourceFilter() {
-        if (!sourceSelect) {
+        if (!sourceTabs) {
             applySourceValue('');
             return;
         }
         var initialSource = headEl ? (headEl.getAttribute('data-library-initial-source') || '') : '';
         var initialIntegration = headEl ? parseInt(headEl.getAttribute('data-library-initial-integration') || '0', 10) || 0 : 0;
-        var hasOption = function (value) {
-            return Array.prototype.some.call(sourceSelect.options, function (option) {
-                return option.value === value;
-            });
-        };
         var initialValue = initialIntegration > 0 ? 'integration:' + initialIntegration : initialSource;
-        if (initialValue && !hasOption(initialValue)) {
+        if (initialValue && !findSourceButton(initialValue)) {
             initialValue = (initialIntegration > 0 || initialSource === 'integration') ? 'integration' : initialSource;
         }
-        if (initialValue && !hasOption(initialValue)) {
+        if (initialValue && !findSourceButton(initialValue)) {
             initialValue = '';
         }
-        sourceSelect.value = initialValue;
-        applySourceValue(sourceSelect.value);
+        applySourceValue(initialValue);
+        setActiveSourceTab(sourceValue());
+        updateSourceTabs();
     })();
 
     function icon(name) {
@@ -138,16 +232,25 @@
         return null;
     }
 
+    function sourceTag(item) {
+        var owner = item.owner && item.owner.username ? String(item.owner.username) : '';
+        if (item.integration && item.integration.name) {
+            return '<span class="photo-source photo-integration" title="接入站点：' + esc(item.integration.name) + '">' + icon('globe') + '<span>接入 · ' + esc(item.integration.name) + '</span></span>';
+        }
+        if (item.source === 'integration') {
+            return '<span class="photo-source photo-integration" title="接入站点已删除">' + icon('globe') + '<span>接入媒体</span></span>';
+        }
+        if (item.source === 'api') {
+            return '<span class="photo-source" title="通过 API 令牌上传">' + icon('key') + '<span>' + (owner ? '@' + esc(owner) + ' · ' : '') + 'API 令牌</span></span>';
+        }
+        if (cfg.showOwner && owner) {
+            return '<span class="photo-source" title="上传者"><span>@' + esc(owner) + (item.owner && item.owner.role === 'admin' ? ' · 管理员' : '') + '</span></span>';
+        }
+        return '<span class="photo-source"><span>网页上传</span></span>';
+    }
+
     function cardHtml(item) {
         var selected = state.selected.has(item.id);
-        var ownerTag = '';
-        if (item.integration && item.integration.name) {
-            ownerTag = '<span class="photo-owner photo-integration" title="接入站点">接入 · ' + esc(item.integration.name) + '</span>';
-        } else if (item.source === 'integration') {
-            ownerTag = '<span class="photo-owner photo-integration" title="接入站点">接入媒体</span>';
-        } else if (cfg.showOwner && item.owner && item.owner.username) {
-            ownerTag = '<span class="photo-owner" title="上传者">@' + esc(item.owner.username) + (item.owner.role === 'admin' ? ' · 管理员' : '') + '</span>';
-        }
         return '<article class="photo-card' + (selected ? ' is-selected' : '') + '" data-id="' + item.id + '">' +
             '<label class="photo-check" title="选择这张图片">' +
                 '<input type="checkbox" data-select aria-label="选择 ' + esc(item.original_name) + '"' + (selected ? ' checked' : '') + '>' +
@@ -160,15 +263,141 @@
             '<div class="photo-body">' +
                 '<div class="photo-copy">' +
                     '<p class="photo-name" title="' + esc(item.original_name) + '">' + esc(item.original_name) + '</p>' +
-                    '<p class="photo-facts"><span>' + esc(extLabel(item.ext)) + '</span><span>' + Number(item.width) + ' × ' + Number(item.height) + '</span><span>' + esc(fmtBytes(item.size)) + '</span>' + ownerTag + '</p>' +
+                    '<p class="photo-facts"><span>' + esc(extLabel(item.ext)) + '</span><span>' + Number(item.width) + ' × ' + Number(item.height) + '</span><span>' + esc(fmtBytes(item.size)) + '</span></p>' +
                 '</div>' +
-                '<div class="photo-actions">' +
-                    '<button type="button" class="photo-action" data-copy-url title="复制直链" aria-label="复制直链">' + icon('link') + '</button>' +
-                    '<button type="button" class="photo-action" data-open title="查看详情" aria-label="查看详情">' + icon('eye') + '</button>' +
-                    '<button type="button" class="photo-action photo-action-danger" data-delete title="删除" aria-label="删除">' + icon('trash') + '</button>' +
+                '<div class="photo-meta">' +
+                    sourceTag(item) +
+                    '<div class="photo-actions">' +
+                        '<button type="button" class="photo-action" data-copy-url title="复制直链" aria-label="复制直链">' + icon('link') + '</button>' +
+                        '<button type="button" class="photo-action" data-open title="查看详情" aria-label="查看详情">' + icon('eye') + '</button>' +
+                        '<button type="button" class="photo-action photo-action-danger" data-delete title="删除" aria-label="删除">' + icon('trash') + '</button>' +
+                    '</div>' +
                 '</div>' +
             '</div>' +
         '</article>';
+    }
+
+    function itemGroupKey(item) {
+        if (item.integration && item.integration.id) {
+            return 'integration:' + item.integration.id;
+        }
+        if (item.source === 'integration') {
+            return 'integration:0';
+        }
+        if (item.source === 'api') {
+            return 'api';
+        }
+        return 'web';
+    }
+
+    function isGroupedView() {
+        if (!hasSourceFilter) {
+            return false;
+        }
+        if (!state.source) {
+            return true;
+        }
+        return state.source === 'integration' && !state.integrationId;
+    }
+
+    function groupLabel(key) {
+        if (key === 'web') {
+            return '网页上传';
+        }
+        if (key === 'api') {
+            return 'API 令牌';
+        }
+        if (key === 'integration:0') {
+            return '已移除接入站点的媒体';
+        }
+        return sourceLabel(key) || '接入项目';
+    }
+
+    function groupTotal(key) {
+        var counts = state.counts || {};
+        if (key === 'web') {
+            return Number(counts.web) || 0;
+        }
+        if (key === 'api') {
+            return Number(counts.api) || 0;
+        }
+        if (key.indexOf('integration:') === 0) {
+            var id = key.slice('integration:'.length);
+            if (id === '0') {
+                var named = 0;
+                var list = counts.integrations || {};
+                Object.keys(list).forEach(function (nameId) {
+                    named += Number(list[nameId]) || 0;
+                });
+                return Math.max(0, (Number(counts.integration) || 0) - named);
+            }
+            return Number(counts.integrations && counts.integrations[id]) || 0;
+        }
+        return null;
+    }
+
+    function orderedGroupKeys(groups) {
+        var order = [];
+        sourceButtons.forEach(function (button) {
+            var value = button.getAttribute('data-source-tab') || '';
+            if (value && value !== 'integration' && order.indexOf(value) === -1) {
+                order.push(value);
+            }
+        });
+        ['web', 'api', 'integration:0'].forEach(function (key) {
+            if (order.indexOf(key) === -1) {
+                order.push(key);
+            }
+        });
+        Object.keys(groups).forEach(function (key) {
+            if (order.indexOf(key) === -1) {
+                order.push(key);
+            }
+        });
+        return order.filter(function (key) {
+            return Object.prototype.hasOwnProperty.call(groups, key);
+        });
+    }
+
+    function renderGrouped() {
+        var groups = {};
+        state.items.forEach(function (item) {
+            var key = itemGroupKey(item);
+            if (!groups[key]) {
+                groups[key] = [];
+            }
+            groups[key].push(item);
+        });
+        var keys = orderedGroupKeys(groups);
+        grid.innerHTML = keys.map(function (key) {
+            var items = groups[key];
+            var total = groupTotal(key);
+            var canFocus = !!findSourceButton(key);
+            var isIntegration = key.indexOf('integration:') === 0;
+            var meta = total !== null && total >= items.length ? '共 ' + formatCount(total) + ' 张' : items.length + ' 张';
+            return '<section class="library-group" data-group="' + esc(key) + '">' +
+                '<header class="library-group-head">' +
+                    '<h2 class="library-group-title">' + icon(groupIcon(key)) + '<span class="library-group-name">' + esc(groupLabel(key)) + '</span><span class="library-group-meta">' + esc(meta) + '</span></h2>' +
+                    (canFocus ? '<button type="button" class="library-group-link" data-group-focus="' + esc(key) + '">' + (isIntegration ? '只看该项目' : '只看此类') + '</button>' : '') +
+                '</header>' +
+                '<div class="masonry masonry-grid">' + items.map(cardHtml).join('') + '</div>' +
+            '</section>';
+        }).join('');
+    }
+
+    function renderSingle() {
+        var sparse = state.items.length > 0 && state.items.length <= 4 ? ' is-sparse' : '';
+        grid.innerHTML = '<div class="masonry' + sparse + '">' + state.items.map(cardHtml).join('') + '</div>';
+    }
+
+    function groupIcon(key) {
+        if (key === 'web') {
+            return 'upload';
+        }
+        if (key === 'api') {
+            return 'key';
+        }
+        return 'globe';
     }
 
     function updateBatchBar() {
@@ -183,15 +412,27 @@
 
     function updateSummary() {
         var hasFilter = !!(state.q || state.format || state.source);
-        grid.classList.toggle('is-sparse', state.items.length > 0 && state.items.length <= 3);
+        var grouped = isGroupedView();
         if (state.failed) {
             countEl.textContent = '媒体库读取失败';
         } else if (state.total === 0) {
             countEl.textContent = hasFilter ? '没有找到匹配的媒体' : '媒体库还是空的';
-        } else if (state.items.length < state.total) {
-            countEl.textContent = '共 ' + state.total + ' 张图片，已显示 ' + state.items.length + ' 张';
         } else {
-            countEl.textContent = '共 ' + state.total + ' 张图片';
+            var prefix = '';
+            if (state.source === 'integration' && state.integrationId > 0) {
+                prefix = '「' + sourceLabel('integration:' + state.integrationId) + '」';
+            } else if (state.source === 'integration') {
+                prefix = '全部接入项目 · ';
+            } else if (state.source === 'web') {
+                prefix = '网页上传 · ';
+            } else if (state.source === 'api') {
+                prefix = 'API 令牌 · ';
+            }
+            if (state.items.length < state.total) {
+                countEl.textContent = prefix + '共 ' + formatCount(state.total) + ' 张图片，已显示 ' + formatCount(state.items.length) + ' 张';
+            } else {
+                countEl.textContent = prefix + '共 ' + formatCount(state.total) + ' 张图片' + (grouped ? '，已按来源与接入项目分开显示' : '');
+            }
         }
 
         var isEmpty = state.items.length === 0;
@@ -214,11 +455,11 @@
     }
 
     function renderAll() {
-        grid.innerHTML = state.items.map(cardHtml).join('');
-    }
-
-    function appendItems(newItems) {
-        grid.insertAdjacentHTML('beforeend', newItems.map(cardHtml).join(''));
+        if (isGroupedView()) {
+            renderGrouped();
+        } else {
+            renderSingle();
+        }
     }
 
     function setSkeleton(show) {
@@ -300,21 +541,30 @@
             if (controller !== state.controller) {
                 return;
             }
+            if (data && data.source_counts && typeof data.source_counts === 'object') {
+                state.counts = {
+                    total: Number(data.source_counts.total) || 0,
+                    web: Number(data.source_counts.web) || 0,
+                    api: Number(data.source_counts.api) || 0,
+                    integration: Number(data.source_counts.integration) || 0,
+                    integrations: data.source_counts.integrations && typeof data.source_counts.integrations === 'object' ? data.source_counts.integrations : {}
+                };
+                updateSourceTabs();
+            }
             if (reset) {
                 state.items = data.items || [];
                 state.total = data.total || 0;
                 state.page = data.page || 1;
                 state.pages = data.pages || 1;
                 state.selectionReset = true;
-                renderAll();
             } else {
                 var newItems = data.items || [];
                 state.items = previousItems.concat(newItems);
                 state.total = data.total || state.total;
                 state.page = data.page || page;
                 state.pages = data.pages || state.pages;
-                appendItems(newItems);
             }
+            renderAll();
             state.failed = false;
         }).catch(function (error) {
             if (error && error.name === 'AbortError') {
@@ -454,10 +704,17 @@
 
     function removeLocal(ids) {
         var removed = 0;
+        var removedSources = { web: 0, api: 0, integration: 0, integrations: {} };
         var idSet = new Set(ids.map(Number));
         state.items = state.items.filter(function (item) {
             if (idSet.has(item.id)) {
                 removed++;
+                var src = item.source === 'api' ? 'api' : item.source === 'integration' ? 'integration' : 'web';
+                removedSources[src]++;
+                if (item.integration && item.integration.id) {
+                    var key = String(item.integration.id);
+                    removedSources.integrations[key] = (removedSources.integrations[key] || 0) + 1;
+                }
                 return false;
             }
             return true;
@@ -466,11 +723,17 @@
         ids.forEach(function (id) {
             state.selected.delete(Number(id));
         });
-        grid.querySelectorAll('.photo-card').forEach(function (card) {
-            if (idSet.has(Number(card.dataset.id))) {
-                card.remove();
-            }
-        });
+        if (state.counts) {
+            state.counts.total = Math.max(0, (Number(state.counts.total) || 0) - removed);
+            state.counts.web = Math.max(0, (Number(state.counts.web) || 0) - removedSources.web);
+            state.counts.api = Math.max(0, (Number(state.counts.api) || 0) - removedSources.api);
+            state.counts.integration = Math.max(0, (Number(state.counts.integration) || 0) - removedSources.integration);
+            state.counts.integrations = state.counts.integrations || {};
+            Object.keys(removedSources.integrations).forEach(function (key) {
+                state.counts.integrations[key] = Math.max(0, (Number(state.counts.integrations[key]) || 0) - removedSources.integrations[key]);
+            });
+            updateSourceTabs();
+        }
         if (typeof UI.refreshStats === 'function') {
             UI.refreshStats();
         }
@@ -478,6 +741,7 @@
             load(true);
             return;
         }
+        renderAll();
         updateSummary();
     }
 
@@ -586,6 +850,20 @@
         if (!(target instanceof Element)) {
             return;
         }
+        var groupBtn = target.closest('[data-group-focus]');
+        if (groupBtn) {
+            var groupValue = groupBtn.getAttribute('data-group-focus') || '';
+            if (groupValue && findSourceButton(groupValue)) {
+                applySourceValue(groupValue);
+                setActiveSourceTab(sourceValue());
+                syncSourceUrl();
+                load(true);
+                if (headEl && headEl.scrollIntoView) {
+                    headEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+            return;
+        }
         var card = target.closest('.photo-card');
         if (!card) {
             return;
@@ -681,14 +959,24 @@
         load(true);
     });
 
-    if (sourceSelect) {
-        sourceSelect.addEventListener('change', function () {
-            var value = sourceSelect.value || '';
-            var previous = state.integrationId > 0 ? 'integration:' + state.integrationId : state.source;
-            applySourceValue(value);
-            if (value !== previous) {
-                load(true);
+    if (sourceTabs) {
+        sourceTabs.addEventListener('click', function (event) {
+            var target = event.target;
+            if (!(target instanceof Element)) {
+                return;
             }
+            var button = target.closest('[data-source-tab]');
+            if (!button) {
+                return;
+            }
+            var value = button.getAttribute('data-source-tab') || '';
+            if (value === sourceValue()) {
+                return;
+            }
+            applySourceValue(value);
+            setActiveSourceTab(sourceValue());
+            syncSourceUrl();
+            load(true);
         });
     }
 

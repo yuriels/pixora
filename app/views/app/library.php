@@ -2,13 +2,28 @@
 $uploadHref = $uploadUrl ?? route_url('/app');
 $showUploadCta = $showUploadCta ?? true;
 $showSourceFilter = $showSourceFilter ?? false;
-$integrations = $integrations ?? [];
+$integrations = is_array($integrations ?? null) ? $integrations : [];
+$sourceCounts = is_array($sourceCounts ?? null) ? $sourceCounts : [];
+$sourceCounts = array_merge(['total' => 0, 'web' => 0, 'api' => 0, 'integration' => 0, 'integrations' => []], $sourceCounts);
+$sourceCounts['integrations'] = is_array($sourceCounts['integrations'] ?? null) ? $sourceCounts['integrations'] : [];
 $initialSource = $initialSource ?? '';
-$initialIntegration = (int) ($initialIntegration ?? 0);
+$initialIntegration = max(0, (int) ($initialIntegration ?? 0));
+if ($initialIntegration > 0) {
+    $knownIntegrationIds = array_map('intval', array_column($integrations, 'id'));
+    if (!in_array($initialIntegration, $knownIntegrationIds, true)) {
+        $initialIntegration = 0;
+        $initialSource = $initialSource === 'integration' ? 'integration' : '';
+    } else {
+        $initialSource = 'integration';
+    }
+}
 $initialSourceValue = $initialIntegration > 0 ? 'integration:' . $initialIntegration : $initialSource;
+if ($showSourceFilter && !in_array($initialSourceValue, ['', 'web', 'api', 'integration'], true) && !in_array($initialSourceValue, array_map(static fn (array $item): string => 'integration:' . (int) $item['id'], $integrations), true)) {
+    $initialSourceValue = '';
+}
 ?>
 <?= $introHtml ?? '' ?>
-<section class="library-head" data-library-initial-source="<?= e($initialSource) ?>" data-library-initial-integration="<?= e((string) $initialIntegration) ?>">
+<section class="library-head" data-library-initial-source="<?= e($initialSource) ?>" data-library-initial-integration="<?= e((string) $initialIntegration) ?>" data-library-counts="<?= e(json_encode($sourceCounts, JSON_UNESCAPED_UNICODE)) ?>">
     <div class="library-controls">
         <label class="search-box">
             <?= icon('search') ?>
@@ -24,27 +39,6 @@ $initialSourceValue = $initialIntegration > 0 ? 'integration:' . $initialIntegra
         </div>
 
         <div class="library-selects">
-            <?php if ($showSourceFilter): ?>
-                <label class="select-wrap select-wrap-source">
-                    <span class="visually-hidden">按来源筛选</span>
-                    <select data-library-source>
-                        <option value=""<?= $initialSourceValue === '' ? ' selected' : '' ?>>全部来源</option>
-                        <option value="web"<?= $initialSourceValue === 'web' ? ' selected' : '' ?>>网页上传</option>
-                        <option value="api"<?= $initialSourceValue === 'api' ? ' selected' : '' ?>>API 令牌</option>
-                        <option value="integration"<?= $initialSourceValue === 'integration' ? ' selected' : '' ?>>全部接入站点</option>
-                        <?php if ($integrations): ?>
-                            <optgroup label="指定接入站点">
-                                <?php foreach ($integrations as $integration): ?>
-                                    <?php $optionValue = 'integration:' . (int) $integration['id']; ?>
-                                    <option value="<?= e($optionValue) ?>"<?= $initialSourceValue === $optionValue ? ' selected' : '' ?>><?= e((string) $integration['name']) ?><?= ($integration['status'] ?? '') === 'active' ? '' : '（已停用）' ?></option>
-                                <?php endforeach; ?>
-                            </optgroup>
-                        <?php endif; ?>
-                    </select>
-                    <?= icon('chevron-down') ?>
-                </label>
-            <?php endif; ?>
-
             <label class="select-wrap">
                 <span class="visually-hidden">排序方式</span>
                 <select data-library-sort>
@@ -57,6 +51,42 @@ $initialSourceValue = $initialIntegration > 0 ? 'integration:' . $initialIntegra
             </label>
         </div>
     </div>
+
+    <?php if ($showSourceFilter): ?>
+        <div class="source-tabs" data-library-sources role="group" aria-label="按来源或接入项目筛选">
+            <button type="button" class="source-tab<?= $initialSourceValue === '' ? ' is-active' : '' ?>" data-source-tab="" aria-pressed="<?= $initialSourceValue === '' ? 'true' : 'false' ?>">
+                <span class="source-tab-label">全部媒体</span>
+                <span class="source-tab-count" data-source-count><?= e((string) (int) $sourceCounts['total']) ?></span>
+            </button>
+            <button type="button" class="source-tab<?= $initialSourceValue === 'web' ? ' is-active' : '' ?>" data-source-tab="web" aria-pressed="<?= $initialSourceValue === 'web' ? 'true' : 'false' ?>">
+                <span class="source-tab-label">网页上传</span>
+                <span class="source-tab-count" data-source-count><?= e((string) (int) $sourceCounts['web']) ?></span>
+            </button>
+            <button type="button" class="source-tab<?= $initialSourceValue === 'api' ? ' is-active' : '' ?>" data-source-tab="api" aria-pressed="<?= $initialSourceValue === 'api' ? 'true' : 'false' ?>">
+                <span class="source-tab-label">API 令牌</span>
+                <span class="source-tab-count" data-source-count><?= e((string) (int) $sourceCounts['api']) ?></span>
+            </button>
+            <button type="button" class="source-tab source-tab-integration<?= $initialSourceValue === 'integration' ? ' is-active' : '' ?>" data-source-tab="integration" aria-pressed="<?= $initialSourceValue === 'integration' ? 'true' : 'false' ?>">
+                <span class="source-tab-dot" aria-hidden="true"></span>
+                <span class="source-tab-label">全部接入项目</span>
+                <span class="source-tab-count" data-source-count><?= e((string) (int) $sourceCounts['integration']) ?></span>
+            </button>
+            <?php foreach ($integrations as $integration): ?>
+                <?php
+                $tabValue = 'integration:' . (int) $integration['id'];
+                $tabActive = $initialSourceValue === $tabValue;
+                $tabDisabled = ($integration['status'] ?? 'active') !== 'active';
+                $tabCount = (int) ($sourceCounts['integrations'][(string) (int) $integration['id']] ?? 0);
+                ?>
+                <button type="button" class="source-tab source-tab-integration source-tab-project<?= $tabActive ? ' is-active' : '' ?><?= $tabDisabled ? ' is-disabled' : '' ?>" data-source-tab="<?= e($tabValue) ?>" data-source-name="<?= e((string) $integration['name']) ?>" aria-pressed="<?= $tabActive ? 'true' : 'false' ?>"<?= $tabDisabled ? ' title="该接入站点已停用"' : '' ?>>
+                    <span class="source-tab-dot" aria-hidden="true"></span>
+                    <span class="source-tab-label"><?= e((string) $integration['name']) ?></span>
+                    <?php if ($tabDisabled): ?><span class="source-tab-off">已停用</span><?php endif; ?>
+                    <span class="source-tab-count" data-source-count><?= e((string) $tabCount) ?></span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 
     <div class="library-summary">
         <p data-library-count>正在读取媒体库…</p>
@@ -71,7 +101,7 @@ $initialSourceValue = $initialIntegration > 0 ? 'integration:' . $initialIntegra
         <?php endfor; ?>
     </div>
 
-    <div class="masonry" data-library-grid aria-live="polite"></div>
+    <div class="library-groups" data-library-grid aria-live="polite"></div>
 
     <div class="empty-state" data-library-empty hidden>
         <span class="empty-glyph"><?= icon('aperture') ?></span>
